@@ -82,6 +82,16 @@ the same text; change both together.
 - `dotnet test`: runs the unit tests of `Pimmer.Core` and of
   `Pimmer.ReleaseCheck`, the tool that checks release builds.
 
+The release scripts have their own tests, which make full builds and need
+nuget.org. When you change `scripts/`, `tests/scripts/`,
+`tools/Pimmer.ReleaseCheck/`, a `.csproj`, `Directory.Build.props`,
+`global.json` or `nuget.config`, run `.\tests\scripts\run.ps1` once in
+Windows PowerShell 5.1 (`powershell`) and once in PowerShell 7 (`pwsh`). It
+needs Pester 6.3.0 and says how to install it.
+`.github/workflows/release-scripts.yml` runs it in both, only for those
+changes and for every push to `main`. It is not in the list above because
+Gimli runs every command there for every pull request.
+
 ## Conventions
 
 - Branch names: `<type>/<short-description>`, for example
