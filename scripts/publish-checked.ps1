@@ -42,7 +42,12 @@ try {
         $accepted = @((($items -join "`n") | ConvertFrom-Json).Items.NuGetAuditSuppress | Where-Object { $_ } |
             ForEach-Object { '--accept'; $_.Identity })
 
-        dotnet run --project (Join-Path $root 'tools\Pimmer.ReleaseCheck') -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
+        # Built apart from the run, because a failed build also ends 'dotnet run' with 1, the tool's code for "vulnerable".
+        $tool = Join-Path $root 'tools\Pimmer.ReleaseCheck'
+        dotnet build $tool -nologo -v q | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Runtime check failed: the check tool did not build ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above." }
+
+        dotnet run --no-build --project $tool -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
         switch ($LASTEXITCODE) {
             0 { }
             1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. Install the latest .NET 10 SDK and run the script again. $accept" }
