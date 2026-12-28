@@ -296,7 +296,9 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 6. **Vulnerabilities in release builds.** **Decided:** a release build (`scripts/build-installer.ps1` or `scripts/publish.ps1`) has none of those limits, because its result gets installed. Both scripts publish through `scripts/publish-checked.ps1`, which:
    - sets `PimmerReleaseBuild`, so that `NU1900` (data not fetched) and `NU1905` (source without data) are errors too;
    - forces the restore, so that the packages are always checked;
-   - for a self-contained build, runs `tools/Pimmer.ReleaseCheck`. It looks up the bundled .NET runtime in NuGet's own vulnerability data and fails on a high or critical one, or when it cannot tell.
+   - for a self-contained build, runs `tools/Pimmer.ReleaseCheck`. It looks up the bundled .NET runtime in NuGet's own vulnerability data and fails on a high or critical one, or when it cannot tell, for example for a preview version.
+
+   `nuget.config` makes nuget.org the source of the vulnerability data for every build. Without it, a machine that gets its packages from a source without such data would not be warned that nothing was checked.
 
    When a check fails, no installer is made and an installed Pimmer is left alone. For missing data, run the script again later; there is no switch to skip the checks. For a vulnerable runtime, install the latest .NET 10 SDK, which decides the runtime version. Without `-SelfContained`, `publish.ps1` uses the .NET runtime already on the machine, which is not checked.
 
