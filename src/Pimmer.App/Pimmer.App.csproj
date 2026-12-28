@@ -23,6 +23,9 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
+    <!-- Not used directly: lifts the vulnerable 10.0.0 that WebView.Wpf brings in (GHSA-rqwp-67g9-2w53).
+         Remove it once WebView.Wpf itself brings in 10.0.16 or later. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

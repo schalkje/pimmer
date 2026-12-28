@@ -6,4 +6,9 @@
     <Copyright>Copyright © $([System.DateTime]::Now.Year) schalken.net</Copyright>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Fail on packages, direct or transitive, with a known high (NU1903) or critical (NU1904) vulnerability. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+
 </Project>
