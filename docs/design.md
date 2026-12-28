@@ -292,7 +292,22 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 2. **Conditional Access.** Do our PIM policies use authentication contexts (`acrs`)? This affects how often step-up prompts appear.
 3. **Device compliance.** Does Conditional Access require a compliant device? WAM handles this; a plain browser flow might not.
 4. ~~**UI kit.**~~ **Decided for the MVP:** plain Blazor with custom Fluent-style CSS (see §12).
-5. **Vulnerable packages.** **Decided:** the build fails when a direct or transitive package has a known high or critical vulnerability (`NU1903` and `NU1904` in `WarningsAsErrors`, `Directory.Build.props`), because a warning nobody reads can end up in a release. Low and moderate ones stay warnings. A newly published advisory can therefore fail the build of an unrelated change or a release. To fix that, update the package. For a transitive one, update the package that brings it in, or add a direct reference to a patched version, as `Pimmer.App.csproj` does for `Microsoft.Extensions.Validation`. The check has three limits. When NuGet cannot fetch the vulnerability data, the build passes with only the warning `NU1900`. A local build whose restore is up to date does not check again; `dotnet restore --force` does, and CI always restores afresh. The .NET runtime that the installer bundles is not a package reference, so it is not checked.
+5. **Vulnerable packages.** **Decided:** the build fails when a direct or transitive package has a known high or critical vulnerability (`NU1903` and `NU1904` in `WarningsAsErrors`, `Directory.Build.props`), because a warning nobody reads can end up in a release. Low and moderate ones stay warnings. A newly published advisory can therefore fail the build of an unrelated change or a release. To fix that, update the package. For a transitive one, update the package that brings it in, or add a direct reference to a patched version, as `Pimmer.App.csproj` does for `Microsoft.Extensions.Validation`. An everyday build has three limits. When NuGet cannot fetch the vulnerability data, the build passes with only the warning `NU1900`. A build whose restore is up to date does not check again; `dotnet restore --force` does, and CI always restores afresh. The .NET runtime is not a package reference, so it is not checked.
+6. **Vulnerabilities in release builds.** **Decided:** a release build (`scripts/build-installer.ps1` or `scripts/publish.ps1`) has none of those limits, because its result gets installed. Both scripts publish through `scripts/publish-checked.ps1`, which:
+   - sets `PimmerReleaseBuild`, so that `NU1900` (data not fetched) and `NU1905` (source without data) are errors too;
+   - forces the restore, so that the packages are always checked;
+   - for a self-contained build, runs `tools/Pimmer.ReleaseCheck`. It looks up the bundled .NET runtime in NuGet's own vulnerability data and fails on a high or critical one, or when it cannot tell.
+
+   When a check fails, no installer is made and an installed Pimmer is left alone. For missing data, run the script again later; there is no switch to skip the checks. For a vulnerable runtime, install the latest .NET 10 SDK, which decides the runtime version. Without `-SelfContained`, `publish.ps1` uses the .NET runtime already on the machine, which is not checked.
+
+   **Accepting an advisory.** If an advisory has no fix yet, accept it by name in `Directory.Build.props`, through a pull request, with the reason and when to remove it. This counts for packages and for the bundled runtime, in every build:
+
+   ```xml
+   <ItemGroup>
+     <!-- Why this is acceptable, and when to remove it. -->
+     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xxxx-xxxx-xxxx" />
+   </ItemGroup>
+   ```
 
 ## 12. MVP as built (deviations from the design above)
 
@@ -315,6 +330,8 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 - `src/Pimmer.Core`: models, `PimService` facade, providers, `MsalTokenService`, `PimApi`, `LocalStore`.
 - `src/Pimmer.App`: WPF host + Blazor components (`Main`, `ActivationDialog`, `SettingsDialog`).
 - `tests/Pimmer.Core.Tests`: xunit tests for parsing, merge, search, scope display, claims and validation.
+- `tools/Pimmer.ReleaseCheck`: console tool that release builds use to check the bundled .NET runtime (section 11, item 6). It is not shipped.
+- `tests/Pimmer.ReleaseCheck.Tests`: xunit tests for that tool.
 
 **Running**
 - `dotnet run --project src\Pimmer.App` uses `%LOCALAPPDATA%\Pimmer`.
