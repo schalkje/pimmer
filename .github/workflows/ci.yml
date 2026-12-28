@@ -14,8 +14,10 @@
 # A repository with no docs/specs/ or no scripts/tests/ yet has nothing to
 # trace: the job prints a notice and passes.
 #
-# Gimli's scripts run on Windows, macOS and Linux, so the job runs on all
-# three. On Windows the steps run in Git Bash.
+# Changed for Pimmer: the job runs on Windows only, because Pimmer does.
+# Gimli's setup writes ubuntu-latest and macos-latest too, and running it
+# again brings them back: remove them again until setup lets a project choose
+# (https://github.com/schalkje/Gimli/issues/339). The steps run in Git Bash.
 #
 # The job needs no secrets and only read access; checkout keeps no
 # credentials. The action is pinned to a commit SHA, the same one Gimli's
@@ -42,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:
