@@ -52,7 +52,7 @@
         <div class="body">
             <nav class="sidebar">
                 @NavItem("favorites", "★", "Favorites", Pim.Items.Count(i => favorites.Contains(i.Key)))
-                @NavItem("active", "⚡", "Active", Pim.Items.Count(i => i.State == PimState.Active))
+                @NavItem("active", "⚡", "Active", Pim.Items.Count(Pim.IsActiveOrActivating))
                 @NavItem("recent", "🕑", "Recent", null)
                 @NavItem("pending", "⏳", "Pending", Pim.Items.Count(i => i.State == PimState.PendingApproval))
                 @NavItem("all", "▦", "All", Pim.Items.Count)
@@ -297,7 +297,7 @@
             source = _view switch
             {
                 "favorites" => source.Where(i => favorites.Contains(i.Key)),
-                "active" => source.Where(i => i.State == PimState.Active),
+                "active" => source.Where(Pim.IsActiveOrActivating),
                 "pending" => source.Where(i => i.State == PimState.PendingApproval),
                 _ => source
             };

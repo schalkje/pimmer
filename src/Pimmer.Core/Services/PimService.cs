@@ -16,6 +16,7 @@ public sealed class PimService
     private const int MaxParallel = 4;
 
     private readonly ITokenService _tokens;
+    private readonly TimeProvider _clock;
     private readonly Dictionary<PimKind, IPimProvider> _providers;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, List<PimItem>> _buckets = [];
@@ -25,9 +26,10 @@ public sealed class PimService
     private Task? _refreshTask;
     private int _polling;
 
-    public PimService(ITokenService tokens, LocalStore store, IEnumerable<IPimProvider> providers)
+    public PimService(ITokenService tokens, LocalStore store, IEnumerable<IPimProvider> providers, TimeProvider? clock = null)
     {
         _tokens = tokens;
+        _clock = clock ?? TimeProvider.System;
         Store = store;
         _providers = providers.ToDictionary(p => p.Kind);
         foreach (var (key, items) in store.Cache.Buckets) _buckets[key] = items;
@@ -179,7 +181,7 @@ public sealed class PimService
         }
         foreach (var (key, op) in _operations)
         {
-            if (op.State != OperationState.Running && DateTimeOffset.Now - op.At > TimeSpan.FromMinutes(5))
+            if (op.State != OperationState.Running && _clock.GetLocalNow() - op.At > TimeSpan.FromMinutes(5))
                 _operations.TryRemove(key, out _);
         }
     }
@@ -241,12 +243,23 @@ public sealed class PimService
 
     public PimItem WithLatest(PimItem item) => Items.FirstOrDefault(i => i.Key == item.Key) ?? item;
 
+    /// <summary>
+    /// Whether the item belongs in the Active view: it is active, or it is being activated and no refresh has confirmed it yet.
+    /// </summary>
+    public bool IsActiveOrActivating(PimItem item) => item.State switch
+    {
+        PimState.Active => true,
+        PimState.Eligible => _operations.GetValueOrDefault(item.Key) is
+            { IsActivation: true, State: OperationState.Running or OperationState.Succeeded },
+        _ => false
+    };
+
     // ---------- Activation ----------
 
     public async Task<IReadOnlyList<ItemResult>> ActivateAsync(IEnumerable<PimItem> items, ActivationRequest request, CancellationToken ct = default)
     {
         var list = items.Where(i => i.State == PimState.Eligible).DistinctBy(i => i.Key).ToList();
-        foreach (var i in list) SetOp(i.Key, OperationState.Running, "Checking policy…");
+        foreach (var i in list) SetOp(i.Key, OperationState.Running, "Checking policy…", isActivation: true);
         await EnsurePoliciesAsync(list, ct);
         list = [.. list.Select(WithLatest)];
 
@@ -256,7 +269,7 @@ public sealed class PimService
         {
             if (Validate(item, request) is { } error)
             {
-                SetOp(item.Key, OperationState.Failed, error);
+                SetOp(item.Key, OperationState.Failed, error, isActivation: true);
                 results.Add(new ItemResult(item, OperationState.Failed, error));
             }
             else runnable.Add(item);
@@ -346,15 +359,16 @@ public sealed class PimService
 
     private async Task<ItemResult> RunOpAsync(PimItem item, string runningText, PimState? expected, Func<AccountRef, Task<string>> action)
     {
+        var isActivation = expected == PimState.Active;
         if (AccountFor(item) is not { } account)
-            return Fail(item, "Account is not signed in.");
-        SetOp(item.Key, OperationState.Running, runningText);
+            return Fail(item, "Account is not signed in.", isActivation);
+        SetOp(item.Key, OperationState.Running, runningText, isActivation);
         try
         {
             var status = await action(account);
             if (status.Contains("Pending", StringComparison.OrdinalIgnoreCase) && status.Contains("Approval", StringComparison.OrdinalIgnoreCase))
             {
-                SetOp(item.Key, OperationState.Pending, "Pending approval");
+                SetOp(item.Key, OperationState.Pending, "Pending approval", isActivation);
                 _awaiting[item.Key] = PimState.PendingApproval;
                 return new ItemResult(item, OperationState.Pending, "Pending approval");
             }
@@ -364,25 +378,25 @@ public sealed class PimService
                 PimState.Eligible => "Done",
                 _ => "Done"
             };
-            SetOp(item.Key, OperationState.Succeeded, text);
+            SetOp(item.Key, OperationState.Succeeded, text, isActivation);
             if (expected is { } e) _awaiting[item.Key] = e;
             return new ItemResult(item, OperationState.Succeeded, status);
         }
         catch (Exception ex)
         {
-            return Fail(item, ErrorMapper.ToFriendly(ex));
+            return Fail(item, ErrorMapper.ToFriendly(ex), isActivation);
         }
     }
 
-    private ItemResult Fail(PimItem item, string message)
+    private ItemResult Fail(PimItem item, string message, bool isActivation)
     {
-        SetOp(item.Key, OperationState.Failed, message);
+        SetOp(item.Key, OperationState.Failed, message, isActivation);
         return new ItemResult(item, OperationState.Failed, message);
     }
 
-    private void SetOp(string key, OperationState state, string message)
+    private void SetOp(string key, OperationState state, string message, bool isActivation)
     {
-        _operations[key] = new OperationStatus(state, message, DateTimeOffset.Now);
+        _operations[key] = new OperationStatus(state, message, _clock.GetLocalNow(), isActivation);
         Notify();
     }
 
