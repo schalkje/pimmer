@@ -18,7 +18,9 @@ $rid = 'win-x64'
 $retry = 'NuGet could not get the vulnerability data, so nothing was checked. Check the connection to nuget.org and run the script again.'
 $accept = 'If there is no fix yet, accept the advisory in Directory.Build.props, as docs\design.md, section 11, describes.'
 
-$properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained.IsPresent)")
+# The audit settings are explicit, because an environment variable such as NuGetAudit=false would turn the check off.
+$properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained.IsPresent)",
+    '-p:NuGetAudit=true', '-p:NuGetAuditMode=all', '-p:NuGetAuditLevel=low')
 if ($Version) { $properties += "-p:Version=$Version" }
 
 # --force: a restore that is up to date does not check the packages again.
