@@ -75,7 +75,8 @@ repository root. `.github/workflows/app-ci.yml` runs the same commands with
 the same text; change both together.
 
 - `dotnet build`: compiles the whole solution, including the Windows app,
-  which `dotnet test` does not build.
+  which `dotnet test` does not build. It fails when a direct or transitive
+  package has a known high or critical vulnerability (`NU1903`, `NU1904`).
 - `dotnet test`: runs the unit tests of `Pimmer.Core`.
 
 ## Conventions
