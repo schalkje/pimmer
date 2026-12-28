@@ -22,7 +22,12 @@ Get-Process Pimmer -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $exe } |
     ForEach-Object { Write-Host "Stopping running Pimmer (PID $($_.Id))"; Stop-Process -Id $_.Id; $_.WaitForExit(5000) | Out-Null }
 
-if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
+# Windows can hold the files for a moment after the app has stopped.
+$giveUp = (Get-Date).AddSeconds(15)
+while (Test-Path $InstallDir) {
+    try { Remove-Item $InstallDir -Recurse -Force }
+    catch { if ((Get-Date) -gt $giveUp) { throw }; Start-Sleep -Milliseconds 500 }
+}
 New-Item -ItemType Directory -Path (Split-Path $InstallDir) -Force | Out-Null
 Move-Item $staging $InstallDir
 
