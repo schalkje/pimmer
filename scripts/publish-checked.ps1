@@ -24,7 +24,8 @@ $properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained
 if ($Version) { $properties += "-p:Version=$Version" }
 
 # dotnet looks for global.json from the current folder, so run it from the repository.
-$OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+# Windows PowerShell passes a path with a space and a trailing backslash on wrongly, so take the backslash off.
+$OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir).TrimEnd('\', '/')
 # Only ever delete a folder that this script made itself.
 if (Test-Path -LiteralPath $OutDir) { throw "$OutDir already exists. Delete it first, or give a new folder." }
 Push-Location -LiteralPath $root
