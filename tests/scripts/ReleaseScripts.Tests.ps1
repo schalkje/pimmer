@@ -111,6 +111,7 @@ BeforeAll {
     $saved = @{}
     # So that no build process stays behind and holds on to the copies.
     $settings = @{ MSBUILDDISABLENODEREUSE = '1'; DOTNET_CLI_USE_MSBUILD_SERVER = '0'; UseSharedCompilation = 'false' }
+    $settings.NUGET_HTTP_CACHE_PATH = Join-Path $work 'http'
     # A setting on this machine must not decide a case.
     foreach ($name in 'NoWarn', 'NuGetAudit', 'RestoreConfigFile', 'RestoreRootConfigDirectory') { $settings[$name] = $null }
     foreach ($name in $settings.Keys) {
@@ -125,12 +126,12 @@ BeforeAll {
     New-Item -ItemType Directory $work | Out-Null
 
     # Restore every package once, so that the cases need little from nuget.org. This also shows whether it can be
-    # reached: without the HTTP cache, NuGet has to fetch the vulnerability data.
+    # reached: the HTTP cache is new, so NuGet has to fetch the vulnerability data. (--no-http-cache still uses cached data.)
     $warm = Join-Path $work 'warm'
     New-Copy $warm
     function Restore-Warm([string]$Project, [string[]]$Options) {
         Push-Location -LiteralPath $warm
-        try { $output = dotnet restore $Project --force --no-http-cache @Options | Out-String } finally { Pop-Location }
+        try { $output = dotnet restore $Project --force @Options | Out-String } finally { Pop-Location }
         if ($output -match 'NU1900|NU1905|NU1301') { throw "nuget.org can't be reached, so the release scripts can't be tested. Check the connection and run the tests again.`n$output" }
         if ($LASTEXITCODE -ne 0) { throw "Restoring the packages for the tests failed.`n$output" }
     }
