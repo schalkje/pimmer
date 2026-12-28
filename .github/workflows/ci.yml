@@ -1,0 +1,72 @@
+# CI for the Test stage of the Gimli lifecycle: "CI is green".
+# Written by Gimli's setup (/gimli:setup); a later run of setup overwrites
+# edits to this file.
+#
+# Runs Gimli's trace.sh on every pull request to main, drafts included,
+# because Build opens a draft and Test runs on it, and on every push to main.
+# The job checks out this repository, then Gimli at the ref the repository
+# pins (the same ref as .claude/settings.json) into .gimli/, and runs
+# .gimli/scripts/trace.sh from this repository's root. With no arguments,
+# trace.sh reads docs/specs/ and scripts/tests/ of the repository it is run
+# in, runs every scripts/tests/*_test.sh, and reports each spec scenario as
+# tested, evidenced, not yet, failing or uncovered; it exits non-zero on a
+# failing test or an uncovered or failing scenario, which fails the check.
+# A repository with no docs/specs/ or no scripts/tests/ yet has nothing to
+# trace: the job prints a notice and passes.
+#
+# Gimli's scripts run on Windows, macOS and Linux, so the job runs on all
+# three. On Windows the steps run in Git Bash.
+#
+# The job needs no secrets and only read access; checkout keeps no
+# credentials. The action is pinned to a commit SHA, the same one Gimli's
+# own workflows use; setup updates it with the rest of this file.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trace:
+    name: trace (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out Gimli at the pinned ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: schalkje/Gimli
+          ref: "v0.3.0"
+          path: .gimli
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run the tests and the traceability check
+        run: |
+          if [ ! -d docs/specs ] || [ ! -d scripts/tests ]; then
+            echo "::notice::No docs/specs or scripts/tests folder yet; nothing to trace."
+            exit 0
+          fi
+          sh .gimli/scripts/trace.sh
