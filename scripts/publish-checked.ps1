@@ -23,51 +23,63 @@ $properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained
     '-p:NuGetAudit=true', '-p:NuGetAuditMode=all', '-p:NuGetAuditLevel=low')
 if ($Version) { $properties += "-p:Version=$Version" }
 
-# --force: a restore that is up to date does not check the packages again.
-dotnet restore $project --force -r $rid @properties | Tee-Object -Variable restoreOutput | Out-Host
-if ($LASTEXITCODE -ne 0) {
-    $why = switch -Regex ("$restoreOutput") {
-        'error NU190[34]' { "A package has a known high or critical vulnerability. Update it. $accept" }
-        'error NU190[05]' { $retry }
-    }
-    throw "Package check failed: dotnet restore ended with $LASTEXITCODE. $($why -join ' ')"
-}
-
-# Settings outside the repository, such as a NoWarn environment variable, can still silence the check. So look at
-# what the restore really used.
-$used = (Get-Content (Join-Path (Split-Path $project) 'obj\project.assets.json') -Raw | ConvertFrom-Json).project.restore.warningProperties
-$ignored = @('NU1900', 'NU1903', 'NU1904', 'NU1905' |
-    Where-Object { $_ -in $used.noWarn -or $_ -in $used.warnNotAsError -or $_ -notin $used.warnAsError })
-if ($ignored) {
-    throw "Package check failed: this build ignores $($ignored -join ', '). Take them out of NoWarn and WarningsNotAsErrors, also in environment variables, and run the script again."
-}
-
-if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
+# dotnet looks for global.json from the current folder, so run it from the repository.
+$OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+Push-Location -LiteralPath $root
 try {
-    dotnet publish $project -c Release -r $rid --no-restore @properties -o $OutDir -nologo -v q | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
+    # --force: a restore that is up to date does not check the packages again.
+    dotnet restore $project --force -r $rid @properties | Tee-Object -Variable restoreOutput | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        $why = switch -Regex ("$restoreOutput") {
+            'error NU190[34]' { "A package has a known high or critical vulnerability. Update it. $accept" }
+            'error NU190[05]' { $retry }
+        }
+        throw "Package check failed: dotnet restore ended with $LASTEXITCODE. $($why -join ' ')"
+    }
 
-    if ($SelfContained) {
-        $items = dotnet msbuild $project -getItem:NuGetAuditSuppress -p:Configuration=Release "-p:RuntimeIdentifier=$rid" @properties
-        if ($LASTEXITCODE -ne 0) { throw "Reading the accepted advisories failed ($LASTEXITCODE): $items" }
-        $accepted = @((($items -join "`n") | ConvertFrom-Json).Items.NuGetAuditSuppress | Where-Object { $_ } |
-            ForEach-Object { '--accept'; $_.Identity })
+    # Settings such as NoWarn, in an environment variable or on one package, can still silence the check. So look at
+    # what the restore of each project really used.
+    $codes = 'NU1900', 'NU1903', 'NU1904', 'NU1905'
+    $ignored = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Directory | ForEach-Object {
+        $used = (Get-Content -LiteralPath (Join-Path $_.FullName 'obj\project.assets.json') -Raw | ConvertFrom-Json).project
+        $rules = $used.restore.warningProperties
+        $onPackages = $used.frameworks.PSObject.Properties.Value | ForEach-Object { $_.dependencies.PSObject.Properties.Value.noWarn }
+        $codes | Where-Object { $_ -in $rules.noWarn -or $_ -in $rules.warnNotAsError -or $_ -notin $rules.warnAsError -or $_ -in $onPackages }
+    } | Select-Object -Unique
+    if ($ignored) {
+        throw "Package check failed: this build ignores $($ignored -join ', '). Take them out of NoWarn and WarningsNotAsErrors, in the projects and in environment variables, and run the script again."
+    }
 
-        # Built apart from the run, because a failed build also ends 'dotnet run' with 1, the tool's code for "vulnerable".
-        $tool = Join-Path $root 'tools\Pimmer.ReleaseCheck'
-        dotnet build $tool -nologo -v q | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Runtime check failed: the check tool did not build ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above." }
+    if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
+    try {
+        dotnet publish $project -c Release -r $rid --no-restore @properties -o $OutDir -nologo -v q | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
-        dotnet run --no-build --project $tool -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
-        switch ($LASTEXITCODE) {
-            0 { }
-            1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. The .NET SDK decides its version, and this build used SDK $(dotnet --version). Update that SDK and run the script again. $accept" }
-            default { throw "Runtime check failed: it could not run ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above, check the connection to nuget.org and run the script again." }
+        if ($SelfContained) {
+            $items = dotnet msbuild $project -getItem:NuGetAuditSuppress -p:Configuration=Release "-p:RuntimeIdentifier=$rid" @properties
+            if ($LASTEXITCODE -ne 0) { throw "Reading the accepted advisories failed ($LASTEXITCODE): $items" }
+            $accepted = @((($items -join "`n") | ConvertFrom-Json).Items.NuGetAuditSuppress | Where-Object { $_ } |
+                ForEach-Object { '--accept'; $_.Identity })
+
+            # Built apart from the run, because a failed build also ends 'dotnet run' with 1, the tool's code for "vulnerable".
+            $tool = Join-Path $root 'tools\Pimmer.ReleaseCheck'
+            dotnet build $tool -nologo -v q | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Runtime check failed: the check tool did not build ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above." }
+
+            dotnet run --no-build --project $tool -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
+            switch ($LASTEXITCODE) {
+                0 { }
+                1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. The .NET SDK decides its version, and this build used SDK $(dotnet --version). Update that SDK and run the script again. $accept" }
+                default { throw "Runtime check failed: it could not run ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above, check the connection to nuget.org and run the script again." }
+            }
         }
     }
+    catch {
+        # Leave no unchecked build behind.
+        if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
+        throw
+    }
 }
-catch {
-    # Leave no unchecked build behind.
-    if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
-    throw
+finally {
+    Pop-Location
 }
