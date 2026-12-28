@@ -1,0 +1,57 @@
+<#
+.SYNOPSIS
+  Publishes Pimmer to a folder, and fails unless its vulnerability check ran and found nothing. Used by
+  build-installer.ps1 and publish.ps1; docs\design.md, section 11, describes the rules.
+.EXAMPLE
+  .\scripts\publish-checked.ps1 -OutDir artifacts\publish -SelfContained
+#>
+param(
+    [Parameter(Mandatory)][string]$OutDir,
+    [switch]$SelfContained,
+    [string]$Version
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$project = Join-Path $root 'src\Pimmer.App\Pimmer.App.csproj'
+$rid = 'win-x64'
+
+$retry = 'NuGet could not get the vulnerability data, so nothing was checked. Check the connection to nuget.org and run the script again.'
+$accept = 'If there is no fix yet, accept the advisory in Directory.Build.props, as docs\design.md, section 11, describes.'
+
+$properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained.IsPresent)")
+if ($Version) { $properties += "-p:Version=$Version" }
+
+# --force: a restore that is up to date does not check the packages again.
+dotnet restore $project --force -r $rid @properties | Tee-Object -Variable restoreOutput | Out-Host
+if ($LASTEXITCODE -ne 0) {
+    $why = switch -Regex ("$restoreOutput") {
+        'error NU190[34]' { "A package has a known high or critical vulnerability. Update it. $accept" }
+        'error NU190[05]' { $retry }
+    }
+    throw "Package check failed: dotnet restore ended with $LASTEXITCODE. $($why -join ' ')"
+}
+
+if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
+try {
+    dotnet publish $project -c Release -r $rid --no-restore @properties -o $OutDir -nologo -v q | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
+
+    if ($SelfContained) {
+        $items = dotnet msbuild $project -getItem:NuGetAuditSuppress
+        if ($LASTEXITCODE -ne 0) { throw "Reading the accepted advisories failed ($LASTEXITCODE): $items" }
+        $accepted = @((($items -join "`n") | ConvertFrom-Json).Items.NuGetAuditSuppress | Where-Object { $_ } |
+            ForEach-Object { '--accept'; $_.Identity })
+
+        dotnet run --project (Join-Path $root 'tools\Pimmer.ReleaseCheck') -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
+        switch ($LASTEXITCODE) {
+            0 { }
+            1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. Install the latest .NET 10 SDK and run the script again. $accept" }
+            default { throw "Runtime check failed: it could not run ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above, check the connection to nuget.org and run the script again." }
+        }
+    }
+}
+catch {
+    # Leave no unchecked build behind.
+    if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
+    throw
+}
