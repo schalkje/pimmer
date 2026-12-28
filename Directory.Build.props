@@ -11,4 +11,10 @@
     <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(PimmerReleaseBuild)' == 'true'">
+    <!-- Release builds (scripts/publish-checked.ps1) also fail when the vulnerability data could not be fetched
+         (NU1900) or a source has none (NU1905), because then nothing was checked. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1905</WarningsAsErrors>
+  </PropertyGroup>
+
 </Project>
