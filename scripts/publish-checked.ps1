@@ -18,9 +18,10 @@ $rid = 'win-x64'
 $retry = 'NuGet could not get the vulnerability data, so nothing was checked. Check the connection to nuget.org and run the script again.'
 $accept = 'If there is no fix yet, accept the advisory in Directory.Build.props, as docs\design.md, section 11, describes.'
 
-# The audit settings are explicit, because an environment variable such as NuGetAudit=false would turn the check off.
+# These settings are explicit, because an environment variable such as NuGetAudit=false would turn the check off, and
+# RestoreConfigFile would replace nuget.config, which says where the vulnerability data comes from.
 $properties = @('-p:PimmerReleaseBuild=true', "-p:SelfContained=$($SelfContained.IsPresent)",
-    '-p:NuGetAudit=true', '-p:NuGetAuditMode=all', '-p:NuGetAuditLevel=low')
+    '-p:NuGetAudit=true', '-p:NuGetAuditMode=all', '-p:NuGetAuditLevel=low', '-p:RestoreConfigFile=')
 if ($Version) { $properties += "-p:Version=$Version" }
 
 # dotnet looks for global.json from the current folder, so run it from the repository.
@@ -49,6 +50,9 @@ try {
         ForEach-Object { Join-Path $appFolder (Split-Path $_.msbuildProject) })
     $ignored = $folders | ForEach-Object {
         $used = (Get-Content -LiteralPath (Join-Path $_ 'obj\project.assets.json') -Raw | ConvertFrom-Json).project
+        if ((Join-Path $root 'nuget.config') -notin $used.restore.configFilePaths) {
+            throw "Package check failed: the restore did not use the repository's nuget.config, so the packages may not be checked. Look for an environment variable such as RestoreRootConfigDirectory, remove it and run the script again."
+        }
         $rules = $used.restore.warningProperties
         $onPackages = $used.frameworks.PSObject.Properties.Value | ForEach-Object { $_.dependencies.PSObject.Properties.Value.noWarn }
         $codes | Where-Object { $_ -in $rules.noWarn -or $_ -in $rules.warnNotAsError -or $_ -notin $rules.warnAsError -or $_ -in $onPackages }
