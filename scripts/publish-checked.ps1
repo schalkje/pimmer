@@ -33,13 +33,22 @@ if ($LASTEXITCODE -ne 0) {
     throw "Package check failed: dotnet restore ended with $LASTEXITCODE. $($why -join ' ')"
 }
 
+# Settings outside the repository, such as a NoWarn environment variable, can still silence the check. So look at
+# what the restore really used.
+$used = (Get-Content (Join-Path (Split-Path $project) 'obj\project.assets.json') -Raw | ConvertFrom-Json).project.restore.warningProperties
+$ignored = @('NU1900', 'NU1903', 'NU1904', 'NU1905' |
+    Where-Object { $_ -in $used.noWarn -or $_ -in $used.warnNotAsError -or $_ -notin $used.warnAsError })
+if ($ignored) {
+    throw "Package check failed: this build ignores $($ignored -join ', '). Take them out of NoWarn and WarningsNotAsErrors, also in environment variables, and run the script again."
+}
+
 if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
 try {
     dotnet publish $project -c Release -r $rid --no-restore @properties -o $OutDir -nologo -v q | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
     if ($SelfContained) {
-        $items = dotnet msbuild $project -getItem:NuGetAuditSuppress
+        $items = dotnet msbuild $project -getItem:NuGetAuditSuppress -p:Configuration=Release "-p:RuntimeIdentifier=$rid" @properties
         if ($LASTEXITCODE -ne 0) { throw "Reading the accepted advisories failed ($LASTEXITCODE): $items" }
         $accepted = @((($items -join "`n") | ConvertFrom-Json).Items.NuGetAuditSuppress | Where-Object { $_ } |
             ForEach-Object { '--accept'; $_.Identity })
