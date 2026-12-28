@@ -33,17 +33,21 @@ public static class ReleaseCheckCommand
 
         try
         {
-            var packages = BundledRuntime.Read(await File.ReadAllTextAsync(config), rid);
+            const string suffix = ".runtimeconfig.json";
+            if (!config.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                throw new CheckFailedException($"{config} is not a {suffix} file.");
+            var packages = BundledRuntime.Read(await File.ReadAllTextAsync(config),
+                await File.ReadAllTextAsync(config[..^suffix.Length] + ".deps.json"), rid);
             var data = await VulnerabilityData.LoadAsync(http, source);
             var vulnerable = false;
             foreach (var package in packages)
             {
                 var found = data.Find(package);
                 foreach (var v in found.Where(v => accepted.Contains(v.Url)))
-                    output.WriteLine($"Accepted: {package.Id} {package.Version} has a known {v.SeverityName} vulnerability, {v.Url}");
+                    output.WriteLine($"Accepted: {Name(package, v)} has a known {v.SeverityName} vulnerability, {v.Url}");
                 var blocking = found.Where(v => !accepted.Contains(v.Url)).ToList();
                 foreach (var v in blocking)
-                    output.WriteLine($"Vulnerable: {package.Id} {package.Version} has a known {v.SeverityName} vulnerability, {v.Url}");
+                    output.WriteLine($"Vulnerable: {Name(package, v)} has a known {v.SeverityName} vulnerability, {v.Url}");
                 if (blocking.Count == 0)
                     output.WriteLine($"OK: {package.Id} {package.Version}");
                 vulnerable |= blocking.Count > 0;
@@ -56,4 +60,9 @@ public static class ReleaseCheckCommand
             return 2;
         }
     }
+
+    private static string Name(RuntimePackage package, Vulnerability v) =>
+        v.PackageId.Equals(package.Id, StringComparison.OrdinalIgnoreCase)
+            ? $"{package.Id} {package.Version}"
+            : $"{v.PackageId} in {package.Id} {package.Version}";
 }

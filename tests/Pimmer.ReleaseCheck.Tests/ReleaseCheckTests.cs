@@ -11,9 +11,11 @@ public sealed class ReleaseCheckTests : IDisposable
     private const string Desktop = "microsoft.windowsdesktop.app.runtime.win-x64";
     private const string TwoPages = $$"""[{"@name":"base","@id":"{{Base}}"},{"@name":"update","@id":"{{Update}}"}]""";
 
-    private readonly string _config = Path.GetTempFileName();
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("pimmer-release-check");
 
-    public void Dispose() => File.Delete(_config);
+    private string ConfigPath => Path.Combine(_dir.FullName, "app.runtimeconfig.json");
+
+    public void Dispose() => _dir.Delete(recursive: true);
 
     private sealed class FakeNuGet(Dictionary<string, string> pages) : HttpMessageHandler
     {
@@ -35,17 +37,27 @@ public sealed class ReleaseCheckTests : IDisposable
           {"name":"Microsoft.WindowsDesktop.App","version":"{{{version}}}"}]}}
         """;
 
-    private async Task<(int Exit, string Output)> Run(string config, Dictionary<string, string> pages, params string[] extra)
+    private static string Deps(string version) => """
+        {"targets":{".NETCoreApp,Version=v10.0":{},".NETCoreApp,Version=v10.0/win-x64":{
+          "Other/1.0.0":{"runtime":{"Other.dll":{}}},
+          "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/VERSION":{"runtime":{"System.Text.Json.dll":{}}},
+          "runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/VERSION":{"runtime":{"System.Security.Cryptography.Xml.dll":{}}}
+        }}}
+        """.Replace("VERSION", version);
+
+    private async Task<(int Exit, string Output)> Run(
+        string config, Dictionary<string, string> pages, string[]? extra = null, string? deps = null)
     {
-        await File.WriteAllTextAsync(_config, config);
+        await File.WriteAllTextAsync(ConfigPath, config);
+        await File.WriteAllTextAsync(Path.Combine(_dir.FullName, "app.deps.json"), deps ?? Deps("10.0.16"));
         var output = new StringWriter();
         using var http = new HttpClient(new FakeNuGet(pages));
-        var exit = await ReleaseCheckCommand.RunAsync([_config, "--rid", "win-x64", "--source", Index, .. extra], http, output);
+        var exit = await ReleaseCheckCommand.RunAsync([ConfigPath, "--rid", "win-x64", "--source", Index, .. extra ?? []], http, output);
         return (exit, output.ToString());
     }
 
     private Task<(int Exit, string Output)> RunPage(string version, string page, params string[] extra) =>
-        Run(Config(version), new() { [Index] = TwoPages, [Base] = page, [Update] = "{}" }, extra);
+        Run(Config(version), new() { [Index] = TwoPages, [Base] = page, [Update] = "{}" }, extra, Deps(version));
 
     [Theory]
     [InlineData("10.0.15", "[10.0.0, 10.0.16)", 1)]
@@ -90,8 +102,27 @@ public sealed class ReleaseCheckTests : IDisposable
         {
             [Index] = TwoPages, [Base] = Page(""), [Update] = $$"""{"{{Core}}":[{{Advisory("GHSA-new", 2, "[10.0.0, 10.0.2)")}}]}"""
         };
-        Assert.Equal(1, (await Run(Config("10.0.1"), pages)).Exit);
+        Assert.Equal(1, (await Run(Config("10.0.1"), pages, deps: Deps("10.0.1"))).Exit);
     }
+
+    [Theory]
+    [InlineData("System.Security.Cryptography.Xml", 1)]
+    [InlineData("Other", 0)]
+    public async Task Advisory_on_a_library_inside_the_runtime_counts(string library, int expected)
+    {
+        var page = $$"""{"{{Core}}":[],"{{Desktop}}":[],"{{library.ToLowerInvariant()}}":[{{Advisory("GHSA-1", 2, "[10.0.0, 10.0.2)")}}]}""";
+        var (exit, output) = await RunPage("10.0.1", page);
+        Assert.Equal(expected, exit);
+        if (expected == 1)
+            Assert.Contains("system.security.cryptography.xml in Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.1", output);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    [InlineData("""{"targets":{"t":{}}}""")]
+    public async Task Unusable_deps_file_fails_the_check(string deps) =>
+        Assert.Equal(2, (await Run(Config("10.0.16"), new() { [Index] = TwoPages, [Base] = Page(""), [Update] = "{}" }, deps: deps)).Exit);
 
     [Fact]
     public async Task Accepted_advisory_passes_and_is_reported()
