@@ -11,20 +11,23 @@ param(
     [switch]$NoDesktopShortcut
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$project = Join-Path $root 'src\Pimmer.App\Pimmer.App.csproj'
 $exe = Join-Path $InstallDir 'Pimmer.exe'
+
+$staging = Join-Path $env:TEMP "pimmer-publish-$(Get-Random)"
+# Throws when a check fails, before anything below touches the installed app.
+& (Join-Path $PSScriptRoot 'publish-checked.ps1') -OutDir $staging -SelfContained:$SelfContained
 
 # The installed exe is locked while running.
 Get-Process Pimmer -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $exe } |
     ForEach-Object { Write-Host "Stopping running Pimmer (PID $($_.Id))"; Stop-Process -Id $_.Id; $_.WaitForExit(5000) | Out-Null }
 
-$staging = Join-Path $env:TEMP "pimmer-publish-$(Get-Random)"
-dotnet publish $project -c Release -r win-x64 --self-contained:$($SelfContained.IsPresent) -o $staging -nologo -v q
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
-
-if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
+# Windows can hold the files for a moment after the app has stopped.
+$giveUp = (Get-Date).AddSeconds(15)
+while (Test-Path $InstallDir) {
+    try { Remove-Item $InstallDir -Recurse -Force }
+    catch { if ((Get-Date) -gt $giveUp) { throw }; Start-Sleep -Milliseconds 500 }
+}
 New-Item -ItemType Directory -Path (Split-Path $InstallDir) -Force | Out-Null
 Move-Item $staging $InstallDir
 

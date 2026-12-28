@@ -52,6 +52,8 @@ Build it with [Inno Setup](https://jrsoftware.org/inno-setup/downloads) 6 or 7 i
 
 Pushing a `v*` tag builds it in GitHub Actions and attaches it to a release.
 
+The build needs access to nuget.org. It fails when a package or the bundled .NET runtime has a known high or critical vulnerability, or when that could not be checked. [Design](docs/design.md), section 11, says what to do then.
+
 ## Install (shortcut)
 
 ```powershell
@@ -59,7 +61,7 @@ Pushing a `v*` tag builds it in GitHub Actions and attaches it to a release.
 .\scripts\publish.ps1 -SelfContained  # bundle the .NET runtime (for machines without .NET 10)
 ```
 
-Re-run the script to update; it stops a running installed instance first. For a second isolated instance, copy the shortcut and add `--profile admin` to its target.
+Re-run the script to update; it stops a running installed instance before replacing it. It makes the same vulnerability checks as the installer build, before it touches the installed app. The bundled runtime is only checked with `-SelfContained`; otherwise keep .NET 10 on the machine up to date yourself. For a second isolated instance, copy the shortcut and add `--profile admin` to its target.
 
 Run the published app via the **Pimmer** Start menu/desktop shortcut, or:
 

@@ -77,8 +77,10 @@ the same text; change both together.
 - `dotnet build`: compiles the whole solution, including the Windows app,
   which `dotnet test` does not build. It fails when a direct or transitive
   package has a known high or critical vulnerability (`NU1903`, `NU1904`);
-  `docs/design.md`, section 11, says what that check does not cover.
-- `dotnet test`: runs the unit tests of `Pimmer.Core`.
+  `docs/design.md`, section 11, says what that check does not cover, and
+  what release builds check on top of it.
+- `dotnet test`: runs the unit tests of `Pimmer.Core` and of
+  `Pimmer.ReleaseCheck`, the tool that checks release builds.
 
 ## Conventions
 
