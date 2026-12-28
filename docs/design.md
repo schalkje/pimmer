@@ -210,6 +210,7 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 
 **Left navigation**
 - Smart views: Favorites, Active, Recent, Pending, All.
+- Active and its count hold the active items and the items being activated, from submit until a refresh confirms them. The rule is `PimService.IsActiveOrActivating`. An activating item keeps the state eligible, so the state filter chips treat it as eligible.
 - Custom groups, each with its own ▶ "activate group" button (F-ORG-3).
 - Drag items onto a group to add them.
 

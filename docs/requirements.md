@@ -30,7 +30,7 @@ Priority: **M** = must have (MVP), **S** = should have, **C** = could have.
 | ID | Requirement | Prio |
 |---|---|---|
 | F-LST-1 | Show all **eligible** assignments for all accounts in one list, covering **Entra roles**, **PIM for Groups** (member/owner) and **Azure resource roles** (MG, subscription, RG, resource). | M |
-| F-LST-2 | Show all **active** PIM assignments with **time remaining** (countdown) and end time. | M |
+| F-LST-2 | Show all **active** PIM assignments with **time remaining** (countdown) and end time. The list and its count include items **being activated**, shown with their progress until a refresh confirms them. An activation that fails or needs approval leaves the list. | M |
 | F-LST-3 | Show **pending** requests (awaiting approval) and allow cancelling them. | S |
 | F-LST-4 | For each item, show: name, type (role/group/resource), scope (readable name plus path), account, state (eligible/active/pending), and requirements (MFA, justification, ticket, approval, max duration). | M |
 | F-LST-5 | Manual refresh, plus automatic refresh of active items (for example every 60 s) and on window focus. | M |
