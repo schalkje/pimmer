@@ -48,7 +48,8 @@ public sealed record ActivationRequest(TimeSpan Duration, string? Justification,
 
 public enum OperationState { Running, Succeeded, Pending, Failed }
 
-public sealed record OperationStatus(OperationState State, string Message, DateTimeOffset At);
+/// <param name="IsActivation">True for an activation; false for an extend, deactivate or cancel.</param>
+public sealed record OperationStatus(OperationState State, string Message, DateTimeOffset At, bool IsActivation = false);
 
 public sealed record ItemResult(PimItem Item, OperationState State, string Message);
 
