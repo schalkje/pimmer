@@ -18,6 +18,7 @@ foreach ($v in 7, 6) {
 $iscc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6/7 not found. Install it from https://jrsoftware.org/inno-setup/downloads (or: choco install innosetup).' }
 
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 & (Join-Path $PSScriptRoot 'publish-checked.ps1') -OutDir $staging -SelfContained -Version $Version
 
 & $iscc "/DAppVersion=$Version" (Join-Path $root 'installer\Pimmer.iss')

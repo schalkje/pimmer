@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Publishes Pimmer to a folder, and fails unless its vulnerability check ran and found nothing. Used by
+  Publishes Pimmer to a new folder, and fails unless its vulnerability check ran and found nothing. Used by
   build-installer.ps1 and publish.ps1; docs\design.md, section 11, describes the rules.
 .EXAMPLE
   .\scripts\publish-checked.ps1 -OutDir artifacts\publish -SelfContained
@@ -25,6 +25,8 @@ if ($Version) { $properties += "-p:Version=$Version" }
 
 # dotnet looks for global.json from the current folder, so run it from the repository.
 $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+# Only ever delete a folder that this script made itself.
+if (Test-Path -LiteralPath $OutDir) { throw "$OutDir already exists. Delete it first, or give a new folder." }
 Push-Location -LiteralPath $root
 try {
     # --force: a restore that is up to date does not check the packages again.
@@ -40,8 +42,12 @@ try {
     # Settings such as NoWarn, in an environment variable or on one package, can still silence the check. So look at
     # what the restore of each project really used.
     $codes = 'NU1900', 'NU1903', 'NU1904', 'NU1905'
-    $ignored = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Directory | ForEach-Object {
-        $used = (Get-Content -LiteralPath (Join-Path $_.FullName 'obj\project.assets.json') -Raw | ConvertFrom-Json).project
+    $appFolder = Split-Path $project
+    $libraries = (Get-Content -LiteralPath (Join-Path $appFolder 'obj\project.assets.json') -Raw | ConvertFrom-Json).libraries
+    $folders = @($appFolder) + @($libraries.PSObject.Properties.Value | Where-Object { $_.type -eq 'project' } |
+        ForEach-Object { Join-Path $appFolder (Split-Path $_.msbuildProject) })
+    $ignored = $folders | ForEach-Object {
+        $used = (Get-Content -LiteralPath (Join-Path $_ 'obj\project.assets.json') -Raw | ConvertFrom-Json).project
         $rules = $used.restore.warningProperties
         $onPackages = $used.frameworks.PSObject.Properties.Value | ForEach-Object { $_.dependencies.PSObject.Properties.Value.noWarn }
         $codes | Where-Object { $_ -in $rules.noWarn -or $_ -in $rules.warnNotAsError -or $_ -notin $rules.warnAsError -or $_ -in $onPackages }
@@ -50,7 +56,6 @@ try {
         throw "Package check failed: this build ignores $($ignored -join ', '). Take them out of NoWarn and WarningsNotAsErrors, in the projects and in environment variables, and run the script again."
     }
 
-    if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
     try {
         dotnet publish $project -c Release -r $rid --no-restore @properties -o $OutDir -nologo -v q | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
