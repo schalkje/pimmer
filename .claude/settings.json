@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "gimli": {
+      "source": {
+        "source": "github",
+        "repo": "schalkje/Gimli",
+        "ref": "v0.3.0"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "gimli@gimli": true
+  }
+}

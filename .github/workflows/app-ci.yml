@@ -1,0 +1,46 @@
+# Builds and tests Pimmer on every pull request to main, drafts included, and
+# on every push to main. It runs on Windows because the app targets Windows.
+#
+# Every command under Testing in CLAUDE.md is a run line here, with the same
+# text and run from the repository root, so Gimli's Test stage takes this
+# run's result instead of running it again. Change both together.
+#
+# The job uses no secrets, and its GITHUB_TOKEN is read-only. The actions are
+# pinned to commit SHAs, each with its version in a trailing comment.
+
+name: App CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build and test the app
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build
+
+      - name: Unit tests
+        run: dotnet test

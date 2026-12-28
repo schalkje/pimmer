@@ -1,0 +1,74 @@
+# AI review for the Review stage of the Gimli lifecycle. Written by Gimli's
+# setup (/gimli:setup); a later run of setup overwrites edits to this file.
+#
+# Runs the code-review plugin when a pull request is marked ready. Later
+# pushes start it again, but the plugin skips a pull request it has already
+# commented on. Drafts are skipped: Build opens a draft and the Evidence stage
+# marks it ready. Pull requests from forks are skipped, because GitHub
+# withholds the secret and OIDC token from them.
+#
+# The job's GITHUB_TOKEN is read-only. Claude posts with the Claude GitHub
+# App's own token, so what keeps this review from changing the repository is
+# the tool rules in claude_args. --allowedTools lists gh commands that read
+# the pull request or post a comment, and the inline-comment tool, matching
+# the allowed-tools frontmatter of the plugin's commands/code-review.md. That
+# frontmatter grants the same tools while the plugin runs, so narrowing
+# --allowedTools restricts nothing. --disallowedTools takes precedence: it
+# stops gh pr comment from editing or deleting earlier comments, and denies
+# xargs and command, which could carry those flags past the rules. The review
+# can still comment on any pull request its token reaches. Do not add tools
+# that edit files, commit, or push.
+#
+# The plugin is code-review@gimli, the copy vendored in Gimli and served by
+# Gimli's marketplace. The marketplace is given as Gimli's Git URL, which the
+# action clones from Gimli's default branch, so a pull request here cannot
+# change the plugin that reviews it.
+#
+# On a pull request the action itself replaces the root .claude/, .mcp.json,
+# CLAUDE.md and similar files with the base branch's, keeping the PR's copies
+# in .claude-pr/ for the reviewers to read. --setting-sources user also keeps
+# the session from loading any project configuration, including nested
+# CLAUDE.md files, which that restore does not cover.
+#
+# Needs the Claude GitHub App installed on the repository and the secret
+# CLAUDE_CODE_OAUTH_TOKEN. The actions are pinned to commit SHAs, the same
+# ones Gimli's own workflows use; setup updates them with the rest of this
+# file. The action only runs when this file is identical to the copy on the
+# default branch; on a pull request that changes it, the run skips with a
+# warning.
+
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    # One review per pull request at a time. Runs queue rather than cancel, so
+    # a push never cuts a review off after some of its comments are posted.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@cc98b3ae241b0fcfb6a42a2690751afffecb4452 # v1.0.278
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: "https://github.com/schalkje/Gimli.git"
+          plugins: "code-review@gimli"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)" --disallowedTools "Bash(gh pr comment *--edit-last*),Bash(gh pr comment *--delete-last*),Bash(xargs:*),Bash(command:*)" --setting-sources user'
