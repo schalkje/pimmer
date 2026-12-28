@@ -52,7 +52,7 @@ try {
         dotnet run --no-build --project $tool -- (Join-Path $OutDir 'Pimmer.runtimeconfig.json') --rid $rid @accepted | Out-Host
         switch ($LASTEXITCODE) {
             0 { }
-            1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. Install the latest .NET 10 SDK and run the script again. $accept" }
+            1 { throw "Runtime check failed: the bundled .NET runtime has a known high or critical vulnerability. The .NET SDK decides its version, and this build used SDK $(dotnet --version). Update that SDK and run the script again. $accept" }
             default { throw "Runtime check failed: it could not run ($LASTEXITCODE), so the bundled .NET runtime was not checked. See the message above, check the connection to nuget.org and run the script again." }
         }
     }
