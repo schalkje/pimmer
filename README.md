@@ -32,6 +32,13 @@ Click **Sign in** and use **＋** in the top bar to add your second (admin) acco
 
 Pimmer requests only permissions your tenant has already granted to these Microsoft apps (`/.default`), so no consent or approval screen should appear. If you see "Approval required", cancel it and check that you're running the latest build. Tokens are delegated: Pimmer can never do more than your account can do in the portal.
 
+## Work on Pimmer with Claude Code
+
+```powershell
+.\scripts\claude.ps1             # starts Claude Code in this checkout, from any folder
+.\scripts\claude.ps1 --continue  # extra arguments go to claude
+```
+
 ## Install (installer)
 
 `Pimmer-Setup-<version>.exe` installs per user (no admin rights, no .NET needed) to `%LOCALAPPDATA%\Programs\Pimmer`, with a Start menu entry, optional desktop shortcut and uninstaller. Upgrading in place keeps your data in `%LOCALAPPDATA%\Pimmer`. The installer is unsigned, so SmartScreen may warn.
