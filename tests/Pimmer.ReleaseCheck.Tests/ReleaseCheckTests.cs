@@ -58,6 +58,14 @@ public sealed class ReleaseCheckTests : IDisposable
     public async Task Version_range_decides(string version, string range, int expected) =>
         Assert.Equal(expected, (await RunPage(version, Page(Advisory("GHSA-1", 2, range)))).Exit);
 
+    [Fact]
+    public async Task Preview_runtime_fails_the_check()
+    {
+        var (exit, output) = await RunPage("10.0.0-rc.2.25502.107", Page(Advisory("GHSA-1", 2, "[10.0.0, 10.0.16)")));
+        Assert.Equal(2, exit);
+        Assert.Contains("is a preview", output);
+    }
+
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 0)]
