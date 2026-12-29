@@ -169,7 +169,7 @@ public class CoreTests
         var a = Item("a");
         var group = new Pimmer.Core.Storage.PimGroup { LastJustification = "group last" };
 
-        Assert.Equal("overall", MessageResolver.Resolve([a], null, data));
+        Assert.Equal("", MessageResolver.Resolve([a], null, data));
         data.ItemMessages["a"] = new() { Last = "item last" };
         Assert.Equal("item last", MessageResolver.Resolve([a], null, data));
         data.ItemMessages["a"].Default = "item default";
@@ -221,16 +221,18 @@ public class CoreTests
             Assert.Equal("other", reloaded.ItemMessages["a"].Last);
             Assert.Equal("work", reloaded.ItemMessages["a"].Default);
             Assert.Equal("for group", reloaded.Groups[0].LastJustification);
-            Assert.Equal(["for group", "other", "work"], reloaded.RecentJustifications);
+            Assert.Equal(["other", "work"], reloaded.ItemMessages["a"].Messages);
+            Assert.Equal(["for group"], reloaded.Groups[0].Messages);
+            Assert.Empty(reloaded.RecentJustifications);
 
-            store.RecordActivation([Entry("a", "Activate", 120), Entry("b", "Activate", 30, "Failed"), Entry("c", "Extend", 60)], null, 120);
+            store.RecordActivation([Entry("a", "Activate", 120), Entry("b", "Activate", 30, "Failed"), Entry("c", "Extend", 60)], 120);
             Assert.Equal(120, store.Data.ItemMessages["a"].LastDurationMinutes);
             Assert.False(store.Data.ItemMessages.ContainsKey("b"));
             Assert.False(store.Data.ItemMessages.ContainsKey("c"));
 
-            store.RemoveSavedMessage("work");
+            store.RemoveSavedMessage("work", "a", null);
             Assert.Null(store.Data.ItemMessages["a"].Default);
-            Assert.DoesNotContain("work", store.Data.RecentJustifications);
+            Assert.Equal(["other"], store.Data.ItemMessages["a"].Messages);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

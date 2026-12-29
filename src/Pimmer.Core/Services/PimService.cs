@@ -414,9 +414,9 @@ public sealed class PimService
             request?.Justification, request?.TicketNumber, r.State.ToString(), DateTimeOffset.Now)).ToList();
         if (entries.Count == 0) return;
         if (action == "Activate" && request is not null)
-            Store.RecordActivation(entries, request.Justification, (int)request.Duration.TotalMinutes);
+            Store.RecordActivation(entries, (int)request.Duration.TotalMinutes);
         else
-            Store.RecordActivation(entries, null, Store.Data.LastDurationMinutes ?? Store.Data.Settings.DefaultDurationMinutes);
+            Store.RecordActivation(entries, Store.Data.LastDurationMinutes ?? Store.Data.Settings.DefaultDurationMinutes);
     }
 
     private void StartPolling()

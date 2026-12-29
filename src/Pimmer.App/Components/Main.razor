@@ -203,7 +203,7 @@
 
 @if (_dialog is not null)
 {
-    <ActivationDialog Model="_dialog" RecentJustifications="data.RecentJustifications" ItemDefault="DialogItemDefault()"
+    <ActivationDialog Model="_dialog" SavedMessages="FromDialog(MessageResolver.Saved)" DefaultMessage="@FromDialog(MessageResolver.Default)"
                       OnClearDefault="ClearItemDefault" OnRemoveMessage="RemoveSavedMessage" OnSubmit="SubmitDialog" OnCancel="() => _dialog = null" />
 }
 
@@ -631,10 +631,11 @@
     private static int? LastDurationFor(List<PimItem> targets, StoreData data) =>
         targets is [var item] ? data.ItemMessages.GetValueOrDefault(item.Key)?.LastDurationMinutes : null;
 
-    private string? DialogItemDefault()
+    /// <summary>Reads the messages of what the open dialog is for: a group, or the items themselves.</summary>
+    private T FromDialog<T>(Func<IReadOnlyList<PimItem>, PimGroup?, StoreData, T> read)
     {
-        if (_dialog is not { GroupId: null, Items: [var item] }) return null;
-        return Pim.Store.Read(d => d.ItemMessages.GetValueOrDefault(item.Key)?.Default);
+        var dialog = _dialog!;
+        return Pim.Store.Read(d => read(dialog.Items, dialog.GroupId is null ? null : d.Groups.FirstOrDefault(g => g.Id == dialog.GroupId), d));
     }
 
     private void ClearItemDefault()
@@ -642,7 +643,10 @@
         if (_dialog is { GroupId: null, Items: [var item] }) Pim.Store.ClearItemDefault(item.Key);
     }
 
-    private void RemoveSavedMessage(string message) => Pim.Store.RemoveSavedMessage(message);
+    private void RemoveSavedMessage(string message)
+    {
+        if (_dialog is { } dialog) Pim.Store.RemoveSavedMessage(message, dialog.Items is [var item] ? item.Key : null, dialog.GroupId);
+    }
 
     private async Task SubmitDialog(ActivationRequest request)
     {
@@ -741,12 +745,7 @@
         if (justification is null) return;
         var duration = await JS.InvokeAsync<string?>("prompt", "Default duration in minutes (empty = last used)", group.DefaultDurationMinutes?.ToString() ?? "");
         if (duration is null) return;
-        Pim.Store.Update(d =>
-        {
-            var g = d.Groups.First(x => x.Id == group.Id);
-            g.DefaultJustification = string.IsNullOrWhiteSpace(justification) ? null : justification.Trim();
-            g.DefaultDurationMinutes = int.TryParse(duration, out var m) && m > 0 ? m : null;
-        });
+        Pim.Store.SetGroupDefaults(group.Id, justification, int.TryParse(duration, out var m) && m > 0 ? m : null);
     }
 
     private async Task DeleteGroup(PimGroup group)

@@ -24,6 +24,8 @@ public sealed class PimGroup
     public string? DefaultJustification { get; set; }
     /// <summary>Message last used when activating this group as a whole.</summary>
     public string? LastJustification { get; set; }
+    /// <summary>Messages remembered for this group only, most recently used first.</summary>
+    public List<string> Messages { get; set; } = [];
 }
 
 /// <summary>Messages remembered for one PIM object, keyed by <see cref="PimItem.Key"/>.</summary>
@@ -31,6 +33,8 @@ public sealed class ItemMessages
 {
     public string? Last { get; set; }
     public string? Default { get; set; }
+    /// <summary>Messages remembered for this object only, most recently used first.</summary>
+    public List<string> Messages { get; set; } = [];
     /// <summary>Duration (clamped to policy) of the last activation of this item.</summary>
     public int? LastDurationMinutes { get; set; }
 }
@@ -50,12 +54,17 @@ public sealed record HistoryEntry(
 
 public sealed class StoreData
 {
+    /// <summary>The version in which messages are remembered per PIM object and per group.</summary>
+    public const int CurrentVersion = 1;
+
+    /// <summary>Version of the data; 0 for a file from before there was one. <see cref="LocalStore"/> converts older data.</summary>
+    public int Version { get; set; }
     public PimmerSettings Settings { get; set; } = new();
     public List<AccountRef> Accounts { get; set; } = [];
     public List<string> Favorites { get; set; } = [];
     public List<PimGroup> Groups { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
-    /// <summary>Saved messages, most recently used first. Every used message is added automatically.</summary>
+    /// <summary>The app-wide list of before version 1. No longer used; kept so that an earlier Pimmer still finds it.</summary>
     public List<string> RecentJustifications { get; set; } = [];
     public Dictionary<string, ItemMessages> ItemMessages { get; set; } = [];
     public int? LastDurationMinutes { get; set; }

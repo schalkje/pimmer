@@ -49,24 +49,24 @@
         {
             <div class="msg-default">
                 <label class="check"><input type="checkbox" @bind="Model.SetAsDefault" /> Use current justification as default for this item</label>
-                @if (ItemDefault is not null)
+                @if (DefaultMessage is not null)
                 {
                     <button class="ghost" type="button" @onclick="OnClearDefault">Clear default</button>
                 }
             </div>
         }
 
-        @if (RecentJustifications.Count > 0)
+        @if (SavedMessages.Count > 0)
         {
-            <button class="ghost msg-toggle" type="button" @onclick="() => _showSaved = !_showSaved">Saved messages (@RecentJustifications.Count) @(_showSaved ? "▲" : "▼")</button>
+            <button class="ghost msg-toggle" type="button" @onclick="() => _showSaved = !_showSaved">Saved messages (@SavedMessages.Count) @(_showSaved ? "▲" : "▼")</button>
             @if (_showSaved)
             {
                 <div class="msg-list">
-                    @foreach (var j in RecentJustifications)
+                    @foreach (var j in SavedMessages)
                     {
                         var msg = j;
                         <div class="msg-row">
-                            <button class="ghost msg-use" type="button" title="Use this message" @onclick="() => Model.Justification = msg">@(msg == ItemDefault ? "★ " : "")@msg</button>
+                            <button class="ghost msg-use" type="button" title="Use this message" @onclick="() => Model.Justification = msg">@(msg == DefaultMessage ? "★ " : "")@msg</button>
                             <button class="ghost" type="button" title="Remove this saved message" @onclick="() => OnRemoveMessage.InvokeAsync(msg)">✕</button>
                         </div>
                     }
@@ -102,8 +102,8 @@
 
 @code {
     [Parameter, EditorRequired] public DialogModel Model { get; set; } = default!;
-    [Parameter] public IReadOnlyList<string> RecentJustifications { get; set; } = [];
-    [Parameter] public string? ItemDefault { get; set; }
+    [Parameter] public IReadOnlyList<string> SavedMessages { get; set; } = [];
+    [Parameter] public string? DefaultMessage { get; set; }
     [Parameter] public EventCallback OnClearDefault { get; set; }
     [Parameter] public EventCallback<string> OnRemoveMessage { get; set; }
     [Parameter] public EventCallback<ActivationRequest> OnSubmit { get; set; }
