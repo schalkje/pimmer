@@ -12,7 +12,7 @@ Features:
 - Active view with countdowns, extend and deactivate
 - Pending requests
 - Policy-aware activation dialog (always shown, Enter confirms) for duration, justification and ticket requirements
-- Justifications are remembered per role, group or resource, with a per-item default and saved messages
+- Justifications are remembered per role, group or resource, and per custom group: only messages used there before are offered, to pick or to change, and one can be the default
 - Conditional Access step-up
 
 No app registration and no backend: it signs in as you via the Windows broker (WAM), using the Microsoft Graph PowerShell and Azure PowerShell client IDs. Both are configurable in Settings.

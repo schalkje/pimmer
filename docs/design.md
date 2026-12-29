@@ -175,12 +175,15 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 |---|---|
 | `accounts` | home_account_id PK, upn, object_id, tenant_id, label, color, sort_order |
 | `favorites` | item_key PK, added_at |
-| `groups` | id PK, name, sort_order, default_duration, default_justification, last_justification |
+| `groups` | id PK, name, sort_order, default_duration, default_justification, last_justification, messages (JSON) |
+| `item_messages` | item_key PK, last, default, messages (JSON), last_duration |
 | `group_items` | group_id, item_key, sort_order |
 | `history` | id PK, item_key, account_id, display_name, scope_display, action, duration, justification, ticket, result, at |
 | `settings` | key PK, value (JSON) |
 | `cache` | key PK, json, fetched_at (snapshot of items, policies, subscription names) |
 
+- **Messages:** `messages` holds the justifications used for that one item or group, most recent first, at most 50; the default is never dropped by that limit.
+- **Conversion:** data without a version number comes from before messages were kept per item. `LocalStore` then fills the lists in memory: for an item from its last message, its history (newest first) and its default; for a group from its last message and its default. History does not say which activations were made through a group or an ad-hoc multi-select, so an item can get such a message too, and is prefilled with it when it had no last message or default of its own. The result and the version are saved with the first change, not at startup, so a disk that can't be written to does not keep Pimmer from starting. The old app-wide list stays in the file, unused, for an earlier version of Pimmer. That version drops the new lists when it saves, and a later update converts again.
 - **Orphaned keys:** an item key whose eligibility disappeared is shown greyed out ("no longer eligible") in favorites and groups instead of being deleted silently.
 - **Export/import** (F-ORG-7): dump `accounts` (labels only), `favorites`, `groups` and `group_items` to JSON.
 
@@ -247,7 +250,8 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 ```
 
 - **Required fields:** the justification field is always shown (optional unless an item's policy requires it, and limited to `MessageResolver.MaxLength` characters). The ticket fields only show when at least one item requires them. Required fields are validated before submit.
-- **Defaults:** the last-used duration is prefilled. The justification comes from `MessageResolver`: for one item, its default, else its last message, else the last message used overall. For a group, the group default, else the group's last message. An ad-hoc multi-select starts empty. Group and bulk messages are never stored as an item's last message. "Use as default for this item" sets the item default. Used messages are saved automatically, and can be removed from the dialog.
+- **Defaults:** the last-used duration is prefilled. The justification comes from `MessageResolver`: for one item, its default, else its last message. For a group, the group default, else the group's last message. An item or group without messages and an ad-hoc multi-select start empty. "Use as default for this item" sets the item default.
+- **Saved messages:** the dialog lists the messages used before for this item, or for this group, and for nothing else; without any, there is no list. Selecting one puts it in the field, where it can be changed. A used message is saved automatically to that item or group only, also when the activation then fails; that of an ad-hoc multi-select is not saved. Removing one removes it for that item or group only, also as its default and as its last message.
 - **Always a dialog:** ▶ on a favorite, search `Enter` and Recent "Again" all open the dialog (extend does too), and `Enter` confirms it.
 - **Progress:** after submit, each row shows ⏳ → ✅ Active / 🕓 Pending / ❌ error text with Retry.
 
@@ -316,13 +320,15 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 
 7. **Demo mode is only in debug builds.** **Decided:** everything for demo mode is inside `#if DEBUG`, so that code that fakes a sign-in and roles never reaches a user, and nobody mistakes made-up roles for real ones. Whoever changes the user interface has the source and the SDK anyway. A release build ignores `--demo`, like any other unknown argument, and `tests/scripts` fails when a release build contains the demo code.
 
+8. **Messages are remembered per item and per group.** **Decided:** there is no app-wide list, and no fallback to a message used elsewhere. A justification ends up in the audit log of the role, so one meant for another role is worse than an empty field. A group has its own list, because its message covers several items at once and says little about each of them.
+
 ## 12. MVP as built (deviations from the design above)
 
 | Area | Design | MVP | Why |
 |---|---|---|---|
 | Target framework | .NET 10 | `net10.0-windows10.0.19041.0` (app), `net10.0` (core) | BlazorWebView 10's WebView2 composition control needs the Windows SDK projection. |
 | UI kit | Fluent UI Blazor | Plain Blazor + `wwwroot/css/app.css` (Fluent-like, light/dark via `prefers-color-scheme`) | Fewer dependencies and less version risk. Can be swapped later. |
-| Storage | SQLite `pimmer.db` | JSON: `pimmer.json` (settings, accounts, favorites, groups, history) + `cache.json` (items, policies). Atomic writes. | Small data volume. The design allowed JSON for the MVP. |
+| Storage | SQLite `pimmer.db` | JSON: `pimmer.json` (settings, accounts, favorites, groups, messages, history) + `cache.json` (items, policies). Atomic writes. | Small data volume. The design allowed JSON for the MVP. |
 | HTTP resilience | Polly | Hand-rolled retry for `429`/`503`/`504` honouring `Retry-After` in `PimApi` | Small surface. |
 | Graph `$batch` | Used | Not used. Plain parallel calls per (account, plane). | Low request count for one user. Add if throttling shows up. |
 | Notifications | Windows toasts + tray | In-app toasts, including the expiry warning with an Extend action. No tray. | F-NOT-* are S/C priority. |

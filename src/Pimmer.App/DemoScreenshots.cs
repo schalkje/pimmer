@@ -15,6 +15,9 @@ internal sealed class DemoScreenshots(BlazorWebView view, string folder)
     // Finds the row of an item by its name; the other scripts start with this.
     private const string RowFunction = "const row = n => [...document.querySelectorAll('.row')].find(r => r.querySelector('.target')?.textContent === n);";
 
+    private const string FirstMessage = "Demo activation";
+    private const string ChangedMessage = "Demo activation, second try";
+
     public async Task RunAsync()
     {
         await WaitAsync("the page to load", () => Task.FromResult(view.WebView?.CoreWebView2 is not null));
@@ -32,8 +35,22 @@ internal sealed class DemoScreenshots(BlazorWebView view, string folder)
         await CaptureAsync("4-active", InRow(DemoTenant.ActivatedItem, ".badge.active", "ACTIVE"));
 
         await ShowViewAsync("All");
-        await ActivateAsync(DemoTenant.FailingItem);
+        // Another role has a message by now, and this one has none.
+        await OpenDialogAsync(DemoTenant.FailingItem);
+        await CaptureAsync("6-new-role", DialogShows("", []));
+        await SubmitAsync(FirstMessage);
         await CaptureAsync("5-failed", InRow(DemoTenant.FailingItem, ".op-failed", DemoTenant.FailureMessage));
+
+        await OpenDialogAsync(DemoTenant.FailingItem);
+        await CaptureAsync("7-used-role", DialogShows(FirstMessage, [FirstMessage]));
+        await RunScriptAsync("document.querySelector('.msg-clear').click()");
+        await WaitForAsync(DialogShows("", [FirstMessage]));
+        await RunScriptAsync("document.querySelector('.msg-use').click()");
+        await WaitForAsync(DialogShows(FirstMessage, [FirstMessage]));
+        await SubmitAsync(ChangedMessage);
+        await WaitForAsync(InRow(DemoTenant.FailingItem, ".op-failed", DemoTenant.FailureMessage));
+        await OpenDialogAsync(DemoTenant.FailingItem);
+        await CaptureAsync("8-changed-message", DialogShows(ChangedMessage, [ChangedMessage, FirstMessage]));
     }
 
     private CoreWebView2 Core => view.WebView.CoreWebView2;
@@ -43,6 +60,11 @@ internal sealed class DemoScreenshots(BlazorWebView view, string folder)
     private static string InRow(string item, string selector, string text) =>
         $"!!row({Js(item)})?.querySelector({Js(selector)})?.textContent.includes({Js(text)})";
 
+    private static string DialogShows(string justification, string[] saved) =>
+        $"document.querySelector('.dialog textarea')?.value === {Js(justification)}"
+        + $" && JSON.stringify([...document.querySelectorAll('.msg-use')].map(m => m.textContent)) === {Js(JsonSerializer.Serialize(saved))}"
+        + $" && !!document.querySelector('.msg-toggle') === {(saved.Length > 0 ? "true" : "false")}";
+
     private async Task ShowViewAsync(string label)
     {
         var item = $"[...document.querySelectorAll('.nav-item')].find(n => n.querySelector('.label')?.textContent.endsWith({Js(label)}))";
@@ -51,14 +73,25 @@ internal sealed class DemoScreenshots(BlazorWebView view, string folder)
         await WaitForAsync($"{item}.classList.contains('active')");
     }
 
+    private const string SubmitButton = "document.querySelector('.dialog-buttons button.primary:enabled')";
+
     private async Task ActivateAsync(string item)
     {
-        const string submit = "document.querySelector('.dialog-buttons button.primary:enabled')";
+        await OpenDialogAsync(item);
+        await SubmitAsync(FirstMessage);
+    }
+
+    private async Task OpenDialogAsync(string item)
+    {
         await WaitForAsync(HasButton(item));
         await RunScriptAsync($"row({Js(item)}).querySelector('button.play').click()");
-        await WaitForAsync($"!!{submit}");
-        await RunScriptAsync("const t = document.querySelector('.dialog textarea'); t.value = 'Demo activation'; t.dispatchEvent(new Event('input', { bubbles: true }))");
-        await RunScriptAsync($"{submit}.click()");
+        await WaitForAsync($"!!{SubmitButton}");
+    }
+
+    private async Task SubmitAsync(string justification)
+    {
+        await RunScriptAsync($"const t = document.querySelector('.dialog textarea'); t.value = {Js(justification)}; t.dispatchEvent(new Event('input', {{ bubbles: true }}))");
+        await RunScriptAsync($"{SubmitButton}.click()");
         await WaitForAsync("!document.querySelector('.dialog')");
     }
 
