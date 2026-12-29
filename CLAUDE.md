@@ -45,7 +45,7 @@ up with `/gimli:setup` and update to a new release is in
   no bypass for anyone; see
   `${CLAUDE_PLUGIN_ROOT}/docs/repository-settings.md`. Everything else in
   Review, including human approval, is a process rule GitHub does not check.
-- Merge a `risk:high` or higher pull request, or a `risk:medium` one that adds
+- Merge a `risk:high` or higher pull request, or one that adds
   an ADR, only on the owner's explicit instruction in that session, and record
   it in a pull request comment first:
   `Human approval: <owner> instructed the merge on <date>.` `/gimli:merge`
