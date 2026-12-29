@@ -99,11 +99,11 @@ record PolicyInfo(
   - ARM: `1950a258-227b-4e31-a9cf-717495945fc2` (Azure PowerShell). ARM `user_impersonation` is pre-authorized for it.
 
   Both IDs stay configurable (N-8). If the built-in IDs ever stop working, an own app registration can replace them with a single client ID for both audiences.
-- **Consent:** none needed. Pimmer requests `/.default`, i.e. only the permissions an admin has already granted to the client tenant-wide. Asking for explicit scopes that aren't pre-granted triggers an "Approval required" (admin consent) screen in tenants that block user consent. This was observed in our tenant.
+- **Consent:** none needed. Pimmer requests `/.default`, i.e. only the permissions an admin has already granted to the client tenant-wide. Asking for explicit scopes that aren't pre-granted triggers an "Approval required" (admin consent) screen in tenants that block user consent.
 - **Builder:** `.WithBroker(new BrokerOptions(BrokerOptions.OperatingSystems.Windows))`, `.WithParentActivityOrWindow(() => hwnd)`, `.WithAuthority(AzureCloudInstance.AzurePublic, tenantId)`.
 - **Token cache:** persisted with `MsalCacheHelper` (DPAPI) in `%LOCALAPPDATA%\Pimmer\msal.cache`. WAM also keeps its own cache.
 - **Scopes requested per audience:**
-  - Graph: `https://graph.microsoft.com/.default`. In our tenant, Graph PowerShell is admin-consented for `RoleManagement.ReadWrite.Directory`, `RoleAssignmentSchedule.ReadWrite.Directory`, `PrivilegedAccess.ReadWrite.AzureADGroup`, `PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup` and `RoleManagementPolicy.ReadWrite.AzureADGroup`. These are higher-privileged supersets of the least-privilege scopes, but still delegated, so they are capped by the user's own rights.
+  - Graph: `https://graph.microsoft.com/.default`. For Entra roles and groups, an admin must have consented to the PIM permissions for Graph PowerShell, for example `RoleManagement.ReadWrite.Directory`, `RoleAssignmentSchedule.ReadWrite.Directory`, `PrivilegedAccess.ReadWrite.AzureADGroup`, `PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup` and `RoleManagementPolicy.ReadWrite.AzureADGroup`. These are higher-privileged supersets of the least-privilege scopes, but still delegated, so they are capped by the user's own rights.
   - ARM: `https://management.azure.com/.default` (`user_impersonation`).
 - **Add account:** `AcquireTokenInteractive(...).WithPrompt(Prompt.SelectAccount)`. Store `HomeAccountId` plus a user-chosen label and colour ("User" blue, "Admin" red) in `LocalStore`.
 - **Token acquisition:** `GetTokenAsync(account, audience, claims?)`.
