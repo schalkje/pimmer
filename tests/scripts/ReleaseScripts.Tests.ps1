@@ -272,6 +272,21 @@ Describe 'build-installer.ps1' {
     }
 }
 
+Describe 'Demo mode' {
+    It 'is not in a release build' {
+        Assert-Succeeded 'installer'
+        $publish = Join-Path $cases['installer'].Repo 'artifacts\publish'
+        # .NET stores type names as UTF-8 and string literals as UTF-16, so look for both.
+        $text = foreach ($name in 'Pimmer.dll', 'Pimmer.Core.dll') {
+            [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $publish $name))).Replace("`0", '')
+        }
+        $text = $text -join ' '
+        $text | Should -MatchExactly 'PimService' -Because 'this shows that the search finds a type'
+        $text | Should -MatchExactly '--profile' -Because 'this shows that the search finds a string'
+        $text | Should -Not -Match 'DemoTenant|DemoScreenshots|--demo'
+    }
+}
+
 Describe 'publish.ps1' {
     It 'leaves the installed app unchanged after a failed check' {
         Assert-Failed 'publish-vulnerable' $vulnerable

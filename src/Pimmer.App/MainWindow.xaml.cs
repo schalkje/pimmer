@@ -10,15 +10,20 @@ public partial class MainWindow : Window
 {
     private static readonly TimeSpan FocusRefreshThrottle = TimeSpan.FromSeconds(30);
 
-    public MainWindow(IServiceProvider services, PimService pim, string dataDirectory, string? profile)
+    public MainWindow(IServiceProvider services, PimService pim, string dataDirectory, string title, string? marker)
     {
         InitializeComponent();
-        Title = profile is null ? "Pimmer" : $"Pimmer — {profile}";
+        Title = title;
 
         WebView.Services = services;
         // Separate WebView2 data folder per profile so two instances can run side by side.
         WebView.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(dataDirectory, "WebView2");
-        WebView.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Main) });
+        WebView.RootComponents.Add(new RootComponent
+        {
+            Selector = "#app",
+            ComponentType = typeof(Main),
+            Parameters = new Dictionary<string, object?> { [nameof(Main.Marker)] = marker }
+        });
 
         Activated += (_, _) =>
         {

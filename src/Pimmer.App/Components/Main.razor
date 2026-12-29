@@ -14,7 +14,13 @@
 
 <div class="app">
     <header class="topbar">
-        <div class="brand">🔑 Pimmer</div>
+        <div class="brand">
+            🔑 Pimmer
+            @if (Marker is not null)
+            {
+                <span class="marker">@Marker</span>
+            }
+        </div>
         <div class="search">
             <input id="search" @ref="_searchBox" placeholder="Search roles, apps, resources, groups…   Ctrl+K" value="@_search" autocomplete="off" spellcheck="false"
                    @oninput="e => _search = e.Value?.ToString() ?? string.Empty"
@@ -207,6 +213,9 @@
 }
 
 @code {
+    /// <summary>Text shown beside the brand, to tell a special mode of the app apart.</summary>
+    [Parameter] public string? Marker { get; set; }
+
     private string _view = "favorites";
     private string _search = "";
     private readonly HashSet<PimKind> _kinds = [];

@@ -276,6 +276,7 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
   - Bulk grouping by account and auth context.
 - **Provider tests:** fake `HttpMessageHandler` with recorded JSON fixtures (sanitized) for each endpoint, including the `401` claims challenge and `429` retry.
 - **Manual smoke checklist:** the user stories in requirements §5, run against the real tenant.
+- **Demo mode** (debug builds only): `--demo` starts the real user interface on made-up accounts and roles from `DemoTenant`, which takes the place of both the token service and the providers. An activation takes a few seconds in each state, one role always fails, and nothing uses the network. `scripts/demo-screenshots.ps1` goes through an activation in this mode and saves an image of every state, as evidence for a change to the user interface. The images are not compared automatically, and CI does not make them.
 
 ## 10. Delivery plan
 
@@ -313,6 +314,8 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
    </ItemGroup>
    ```
 
+7. **Demo mode is only in debug builds.** **Decided:** everything for demo mode is inside `#if DEBUG`, so that code that fakes a sign-in and roles never reaches a user, and nobody mistakes made-up roles for real ones. Whoever changes the user interface has the source and the SDK anyway. A release build ignores `--demo`, like any other unknown argument, and `tests/scripts` fails when a release build contains the demo code.
+
 ## 12. MVP as built (deviations from the design above)
 
 | Area | Design | MVP | Why |
@@ -331,7 +334,7 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 | Row layout | Role first | Scoped items lead with the target (Azure resource/RG/subscription, app, group) in larger text, with the role as a colour-coded pill | Easier scanning when there are many identical roles. |
 
 **Project layout**
-- `src/Pimmer.Core`: models, `PimService` facade, providers, `MsalTokenService`, `PimApi`, `LocalStore`.
+- `src/Pimmer.Core`: models, `PimService` facade, providers, `MsalTokenService`, `PimApi`, `LocalStore`, and in debug builds `DemoTenant`.
 - `src/Pimmer.App`: WPF host + Blazor components (`Main`, `ActivationDialog`, `SettingsDialog`).
 - `tests/Pimmer.Core.Tests`: xunit tests for parsing, merge, search, scope display, claims and validation.
 - `tools/Pimmer.ReleaseCheck`: console tool that release builds use to check the bundled .NET runtime (section 11, item 6). It is not shipped.
@@ -341,3 +344,4 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 **Running**
 - `dotnet run --project src\Pimmer.App` uses `%LOCALAPPDATA%\Pimmer`.
 - `--profile <name>` uses an isolated data folder (`%LOCALAPPDATA%\Pimmer\profiles\<name>`). This lets you run a second instance, e.g. under a different Windows user. One instance already supports several accounts.
+- `--demo` (debug builds only) starts demo mode (section 9), with a new data folder in `%TEMP%` that is deleted on exit; `--profile` then has no effect. `--demo --screenshots <folder>` also saves the screenshots there and closes the app; `scripts/demo-screenshots.ps1` uses it.

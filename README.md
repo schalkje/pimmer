@@ -28,6 +28,16 @@ dotnet run --project src\Pimmer.App -- --profile admin
 dotnet test
 ```
 
+To try the app or check a change to its user interface without a tenant, start it in demo mode, with made-up accounts and roles:
+
+```powershell
+dotnet run --project src\Pimmer.App -- --demo
+# go through an activation and save screenshots of it, in artifacts\screenshots or in -OutDir <folder>:
+.\scripts\demo-screenshots.ps1
+```
+
+Demo mode never signs in, does not touch your own Pimmer data, and shows a **DEMO** badge. It exists only in debug builds, such as those of `dotnet run`, not in the installed app.
+
 Click **Sign in** and use **＋** in the top bar to add your second (admin) account. Account labels and colours are set in ⚙ Settings. Data is stored in `%LOCALAPPDATA%\Pimmer`. Tokens stay in the DPAPI-protected MSAL/WAM cache.
 
 Pimmer requests only permissions your tenant has already granted to these Microsoft apps (`/.default`), so no consent or approval screen should appear. If you see "Approval required", cancel it and check that you're running the latest build. Tokens are delegated: Pimmer can never do more than your account can do in the portal.
