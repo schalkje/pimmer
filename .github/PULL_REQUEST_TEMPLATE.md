@@ -1,6 +1,6 @@
 <!--
 This template implements the Evidence stage of Gimli's lifecycle
-(https://github.com/schalkje/Gimli/blob/v0.4.0/docs/lifecycle.md); the
+(https://github.com/schalkje/Gimli/blob/v0.4.1/docs/lifecycle.md); the
 Risk assessment section is filled during the Assess stage.
 Keep every heading; write "None" under a heading that does not apply.
 Instructions in comments like this one do not render.
@@ -32,7 +32,7 @@ Closes #
 <!-- The documents this change updates, one bullet each with what changed,
      starting from the plan's Documentation entry. What counts is the
      documentation rule in Gimli's lifecycle,
-     https://github.com/schalkje/Gimli/blob/v0.4.0/docs/lifecycle.md
+     https://github.com/schalkje/Gimli/blob/v0.4.1/docs/lifecycle.md
      If nothing needs updating, write
      "None, because <reason>": unlike the other sections, a bare "None" does
      not meet the Evidence exit criteria. -->
@@ -41,7 +41,7 @@ Closes #
 
 <!-- Paste the relevant test run output or link to the CI run, and the lines
      of Gimli's trace.sh for the scenarios this change touches:
-     https://github.com/schalkje/Gimli/blob/v0.4.0/scripts/trace.sh
+     https://github.com/schalkje/Gimli/blob/v0.4.1/scripts/trace.sh
      Attach screenshots for anything visual. -->
 
 ## Known limitations
@@ -56,7 +56,7 @@ Closes #
 ## Risk assessment
 
 <!-- Filled during the Assess stage. Final tier per Gimli's risk assessment,
-     https://github.com/schalkje/Gimli/blob/v0.4.0/docs/risk-assessment.md
+     https://github.com/schalkje/Gimli/blob/v0.4.1/docs/risk-assessment.md
      assessed against the actual diff. If it differs from the tier set at Plan,
      explain what changed. -->
 
