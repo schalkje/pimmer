@@ -15,6 +15,10 @@ on:
     branches: [main]
     paths:
       - 'scripts/**'
+      # No release build uses these two. They must stay below 'scripts/**',
+      # because a later match wins. CLAUDE.md names the same exceptions.
+      - '!scripts/demo-screenshots.ps1'
+      - '!scripts/claude.ps1'
       - 'tests/scripts/**'
       - 'tools/Pimmer.ReleaseCheck/**'
       - '**/*.csproj'
