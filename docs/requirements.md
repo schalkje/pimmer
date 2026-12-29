@@ -55,7 +55,7 @@ Priority: **M** = must have (MVP), **S** = should have, **C** = could have.
 | F-ACT-4 | Show per-item progress and result: Activating → Active / Pending approval / Failed (with a friendly error). | M |
 | F-ACT-5 | **Deactivate** an active item, individually or in bulk. | M |
 | F-ACT-6 | **Extend** an active item (`selfExtend`) when it is close to expiry, if policy allows. | S |
-| F-ACT-7 | Every used justification is saved automatically and offered in a dropdown. Saved messages can be removed, not edited. The last message is remembered per PIM object, and one saved message can be set as the default for an object. The dialog always shows the justification field (optional unless policy requires it) with a length limit. | S |
+| F-ACT-7 | Used justifications are remembered per PIM object, and only offered for that object: the first time there are none, and after that the user can select a previous message, or select one and change it, which saves it as a new message. Saved messages can be removed, not edited. One can be set as the default for the object. The message of an ad-hoc multi-select is not remembered. The dialog always shows the justification field (optional unless policy requires it) with a length limit. | S |
 | F-ACT-8 | Optional scheduled start ("activate at 09:00"). | C |
 
 ### 2.5 Favorites, groups, recent
@@ -65,7 +65,7 @@ Priority: **M** = must have (MVP), **S** = should have, **C** = could have.
 | F-ORG-1 | Mark any eligible item as a **favorite** (star). Favorites show at the top / in their own view. | M |
 | F-ORG-2 | Create **custom groups** (for example "Daily ops", "Release prod", "Incident"), add/remove items, rename, reorder, delete. An item can be in several groups. | M |
 | F-ORG-3 | Activate a whole group in one action (uses F-ACT-3). Groups may contain items from both accounts. | M |
-| F-ORG-4 | Per-group default justification and duration. Without a default, the last message used for the group is prefilled. | S |
+| F-ORG-4 | Per-group default justification and duration. Without a default, the last message used for the group is prefilled. A group remembers its own messages, apart from those of its items. | S |
 | F-ORG-5 | **Recently used** view: the last N activations (item, account, time, duration, justification), with "activate again" (opens the dialog). | M |
 | F-ORG-6 | Sort by "most used" (activation count). | S |
 | F-ORG-7 | Export/import favorites and groups as JSON (backup, new laptop). | C |
