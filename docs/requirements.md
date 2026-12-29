@@ -104,5 +104,5 @@ Priority: **M** = must have (MVP), **S** = should have, **C** = could have.
 1. **Morning routine.** I open Pimmer and see both accounts already signed in. I click ▶ on my "Daily ops" group (3 Entra roles from admin + 2 Azure RG roles from user), and all 5 are active within about 1 minute, with countdowns visible.
 2. **Search.** I type "sql prod", find "SQL DB Contributor – rg-sql-prod", press Enter, enter a ticket number (the policy requires it), and the role becomes active.
 3. **Step-up.** I activate Global Reader, which requires authentication context `c1`. A Windows Hello / MFA prompt appears, then the activation succeeds without me restarting anything.
-4. **Recent.** I open "Recent" and re-activate yesterday's role with the same justification in two clicks.
+4. **Recent.** I open "Recent" and re-activate yesterday's role with the same justification in two clicks. If I only used the role in a group or an ad-hoc multi-select, no justification is remembered for it, and I type one.
 5. **Status.** The "Active" view shows everything I have active across both accounts and when it expires. I deactivate one I no longer need.
