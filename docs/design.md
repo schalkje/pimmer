@@ -302,6 +302,8 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 
    When a check fails, no installer is made and an installed Pimmer is left alone. For missing data, run the script again later; there is no switch to skip the checks. For a vulnerable runtime, update the .NET SDK that the message names, because the SDK decides the runtime version. `global.json` makes every build use the newest .NET 10 SDK on the machine, also when a later .NET is installed. Without `-SelfContained`, `publish.ps1` uses the .NET runtime already on the machine, which is not checked. Neither are the Windows SDK libraries that the .NET SDK adds to every build (`Microsoft.Windows.SDK.NET.Ref`).
 
+   `tests/scripts` guards these rules: it runs the scripts with real builds, in copies of the repository, and fails when a vulnerable package or runtime gets through, or when a failed check touches an existing folder. `.github/workflows/release-scripts.yml` runs it in Windows PowerShell 5.1 and PowerShell 7, on every push to `main` and on pull requests that change what a release build uses.
+
    **Accepting an advisory.** If an advisory has no fix yet, accept it by name in `Directory.Build.props`, through a pull request, with the reason and when to remove it. This counts for packages and for the bundled runtime, in every build:
 
    ```xml
@@ -334,6 +336,7 @@ ActivateAsync(items, ActivationRequest { Duration, Justification, Ticket? }):
 - `tests/Pimmer.Core.Tests`: xunit tests for parsing, merge, search, scope display, claims and validation.
 - `tools/Pimmer.ReleaseCheck`: console tool that release builds use to check the bundled .NET runtime (section 11, item 6). It is not shipped.
 - `tests/Pimmer.ReleaseCheck.Tests`: xunit tests for that tool.
+- `tests/scripts`: Pester tests for the release scripts (section 11, item 6). Start them with `run.ps1`.
 
 **Running**
 - `dotnet run --project src\Pimmer.App` uses `%LOCALAPPDATA%\Pimmer`.

@@ -45,11 +45,11 @@ try {
     # what the restore of each project really used.
     $codes = 'NU1900', 'NU1903', 'NU1904', 'NU1905'
     $appFolder = Split-Path $project
-    $libraries = (Get-Content -LiteralPath (Join-Path $appFolder 'obj\project.assets.json') -Raw | ConvertFrom-Json).libraries
+    $libraries = (Get-Content -LiteralPath (Join-Path $appFolder 'obj\project.assets.json') -Raw -Encoding UTF8 | ConvertFrom-Json).libraries
     $folders = @($appFolder) + @($libraries.PSObject.Properties.Value | Where-Object { $_.type -eq 'project' } |
         ForEach-Object { Join-Path $appFolder (Split-Path $_.msbuildProject) })
     $ignored = $folders | ForEach-Object {
-        $used = (Get-Content -LiteralPath (Join-Path $_ 'obj\project.assets.json') -Raw | ConvertFrom-Json).project
+        $used = (Get-Content -LiteralPath (Join-Path $_ 'obj\project.assets.json') -Raw -Encoding UTF8 | ConvertFrom-Json).project
         if ((Join-Path $root 'nuget.config') -notin $used.restore.configFilePaths) {
             throw "Package check failed: the restore did not use the repository's nuget.config, so the packages may not be checked. Look for an environment variable such as RestoreRootConfigDirectory, remove it and run the script again."
         }
