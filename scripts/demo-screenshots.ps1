@@ -12,7 +12,8 @@ if (-not $OutDir) { $OutDir = Join-Path $root 'artifacts\screenshots' }
 $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir).TrimEnd('\', '/')
 
 # Remove only what an earlier run left, so that an old image never passes for a new one.
-$names = '1-all-roles.png', '2-activating.png', '3-waiting.png', '4-active.png', '5-failed.png'
+$names = '1-all-roles.png', '2-activating.png', '3-waiting.png', '4-active.png', '5-failed.png',
+    '6-new-role.png', '7-used-role.png', '8-changed-message.png'
 $paths = $names | ForEach-Object { Join-Path $OutDir $_ }
 $errorFile = Join-Path $OutDir 'error.txt'
 @($paths) + $errorFile | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ }
