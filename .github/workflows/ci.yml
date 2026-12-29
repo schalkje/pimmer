@@ -1,6 +1,7 @@
 # CI for the Test stage of the Gimli lifecycle: "CI is green".
-# Written by Gimli's setup (/gimli:setup); a later run of setup overwrites
-# edits to this file.
+# Written by Gimli's setup (/gimli:setup). A later run of setup keeps the
+# project's choice of systems in the os line below, and overwrites every other
+# edit to this file.
 #
 # Runs Gimli's trace.sh on every pull request to main, drafts included,
 # because Build opens a draft and Test runs on it, and on every push to main.
@@ -14,10 +15,9 @@
 # A repository with no docs/specs/ or no scripts/tests/ yet has nothing to
 # trace: the job prints a notice and passes.
 #
-# Changed for Pimmer: the job runs on Windows only, because Pimmer does.
-# Gimli's setup writes ubuntu-latest and macos-latest too, and running it
-# again brings them back: remove them again until setup lets a project choose
-# (https://github.com/schalkje/Gimli/issues/339). The steps run in Git Bash.
+# Gimli's scripts run on Windows, macOS and Linux, so the job runs on all
+# three unless the project chose fewer with /gimli:setup --ci-systems <list>.
+# On Windows the steps run in Git Bash.
 #
 # The job needs no secrets and only read access; checkout keeps no
 # credentials. The action is pinned to a commit SHA, the same one Gimli's
@@ -60,7 +60,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: schalkje/Gimli
-          ref: "v0.3.0"
+          ref: "v0.4.0"
           path: .gimli
           fetch-depth: 1
           persist-credentials: false
