@@ -38,6 +38,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 
 .topbar { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 600; white-space: nowrap; }
+.marker { margin-left: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; letter-spacing: .06em; background: var(--warn); color: var(--accent-fg); }
 .search { flex: 1; position: relative; max-width: 640px; }
 .search input { width: 100%; padding: 7px 32px 7px 12px; }
 .search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 2px 8px; border-radius: 4px; }

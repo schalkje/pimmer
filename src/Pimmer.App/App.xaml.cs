@@ -23,6 +23,10 @@ public partial class App : Application
             args.Handled = true;
         };
 
+#if DEBUG
+        if (StartDemo(e.Args)) return;
+#endif
+
         var profile = ParseProfile(e.Args);
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pimmer");
         var dataDir = profile is null ? root : Path.Combine(root, "profiles", profile);
@@ -37,6 +41,12 @@ public partial class App : Application
         var api = new PimApi(new HttpClient { Timeout = TimeSpan.FromSeconds(60) }, tokens);
         var pim = new PimService(tokens, store, [new EntraRoleProvider(api), new GroupPimProvider(api), new AzureResourceProvider(api)]);
 
+        window = ShowWindow(store, pim, profile is null ? "Pimmer" : $"Pimmer — {profile}");
+    }
+
+    /// <param name="marker">Text shown beside the brand in the page, if any.</param>
+    private MainWindow ShowWindow(LocalStore store, PimService pim, string title, string? marker = null)
+    {
         var services = new ServiceCollection();
         services.AddWpfBlazorWebView();
 #if DEBUG
@@ -45,17 +55,23 @@ public partial class App : Application
         services.AddSingleton(store);
         services.AddSingleton(pim);
 
-        window = new MainWindow(services.BuildServiceProvider(), pim, dataDir, profile);
+        var window = new MainWindow(services.BuildServiceProvider(), pim, store.DataDirectory, title, marker);
         MainWindow = window;
         window.Show();
+        return window;
     }
 
     private static string? ParseProfile(string[] args)
     {
-        var i = Array.FindIndex(args, a => a.Equals("--profile", StringComparison.OrdinalIgnoreCase));
-        if (i < 0 || i + 1 >= args.Length) return null;
-        var name = string.Concat(args[i + 1].Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
+        if (ValueAfter(args, "--profile") is not { } value) return null;
+        var name = string.Concat(value.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
         return name.Length == 0 ? null : name;
+    }
+
+    private static string? ValueAfter(string[] args, string option)
+    {
+        var i = Array.FindIndex(args, a => a.Equals(option, StringComparison.OrdinalIgnoreCase));
+        return i < 0 || i + 1 >= args.Length ? null : args[i + 1];
     }
 
     private sealed class WpfDispatcher(Dispatcher dispatcher) : IUiDispatcher
