@@ -17,6 +17,18 @@ Features:
 
 No app registration and no backend: it signs in as you via the Windows broker (WAM), using the Microsoft Graph PowerShell and Azure PowerShell client IDs. Both are configurable in Settings.
 
+## Screenshots
+
+These show demo mode, with made-up accounts and roles.
+
+All roles, of every type and account, in one list:
+
+![The All view of Pimmer: Entra roles, PIM groups and Azure resource roles of two accounts in one list, with two active, one waiting for approval and the others ready to activate](assets/all-roles.png)
+
+Active roles, with the time left and buttons to extend or deactivate:
+
+![The Active view of Pimmer: three active roles, each with a countdown, an Extend button and a stop button, and a message that Contributor on rg-webshop-test was activated](assets/active.png)
+
 ## Run
 
 Requires the .NET 10 SDK and the WebView2 runtime.
