@@ -22,9 +22,12 @@
 # The plugin is code-review@gimli, the copy vendored in Gimli and served by
 # Gimli's marketplace. The job checks out Gimli at the ref the repository pins
 # into .gimli/ and gives the action that folder as the marketplace, so the
-# plugin is the one of that ref. The checkout comes after that of the pull
-# request and empties .gimli/ first, so a pull request here cannot change the
-# plugin that reviews it.
+# plugin is the one of that ref. Whatever the pull request itself has at
+# .gimli, also a link, is removed first, so a pull request here cannot change
+# the plugin that reviews it. A release is named as refs/tags/, so that
+# a branch of that name is not taken for it. It is a tag, not a commit: Gimli's
+# ruleset protect-tags refuses to move or delete a release tag, but an admin of
+# Gimli could switch that ruleset off.
 #
 # On a pull request the action itself replaces the root .claude/, .mcp.json,
 # CLAUDE.md and similar files with the base branch's, keeping the PR's copies
@@ -67,11 +70,15 @@ jobs:
         with:
           fetch-depth: 1
 
+      # A pull request can have a link at .gimli, which the checkout would follow.
+      - name: Remove what the repository has at .gimli
+        run: rm -rf "$GITHUB_WORKSPACE/.gimli"
+
       - name: Check out Gimli at the pinned ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: schalkje/Gimli
-          ref: "v0.4.1"
+          ref: "refs/tags/v0.5.0"
           path: .gimli
           fetch-depth: 1
           persist-credentials: false
