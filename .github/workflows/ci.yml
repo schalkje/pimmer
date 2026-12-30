@@ -56,11 +56,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # A pull request can have a link at .gimli, which the checkout would follow.
+      - name: Remove what the repository has at .gimli
+        run: rm -rf "$GITHUB_WORKSPACE/.gimli"
+
       - name: Check out Gimli at the pinned ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: schalkje/Gimli
-          ref: "v0.4.1"
+          ref: "refs/tags/v0.5.0"
           path: .gimli
           fetch-depth: 1
           persist-credentials: false
